@@ -49,6 +49,9 @@ FLASK_DEBUG = os.environ.get("FLASK_DEBUG", "0") == "1"
 
 # Cap request size so a huge upload can't be used to exhaust memory/disk.
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024  # 100 MB (videos with sound)
+# Werkzeug 3.1+ limits non-file form fields to 500 KB. The measurement tool sends its photo as a base64
+# text field, so without this a normal photo can fail with "File too large".
+app.config["MAX_FORM_MEMORY_SIZE"] = 20 * 1024 * 1024
 
 # Session cookie hardening. SESSION_COOKIE_SECURE is left off by default so
 # local HTTP testing keeps working — set FORCE_HTTPS=1 once this is served
@@ -129,7 +132,7 @@ def _same_site_referrer(default):
 
 @app.before_request
 def check_csrf():
-    if request.method == "POST":
+    if request.method == "POST" and request.endpoint != "resend_webhook":  # webhook is authenticated by its signature
         session_token = session.get("_csrf_token")
         form_token = request.form.get("csrf_token")
         if not session_token or not form_token or not pysecrets.compare_digest(session_token, form_token):
@@ -145,7 +148,7 @@ _SITE_CONTROL_EXEMPT_ENDPOINTS = {
     "admin_site", "admin_controls", "admin_dashboard", "admin_artisans", "add_artisan",
     "toggle_artisan", "admin_jobs", "admin_chats", "job_thread", "post_job_message",
     "admin_update_job", "settings", "forgot_password", "reset_password",
-    "service_worker", "about_art", "services", "push_icon", "push_key", "push_subscribe", "push_unsubscribe", "set_mode", "terms", "privacy", "staff_login",
+    "service_worker", "resend_webhook", "about_art", "services", "push_icon", "push_key", "push_subscribe", "push_unsubscribe", "set_mode", "terms", "privacy", "staff_login",
 }
 
 
@@ -268,12 +271,12 @@ def upload_to_cloudinary(file_storage):
             f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD_NAME}/image/upload",
             data={"api_key": CLOUDINARY_API_KEY, "timestamp": timestamp, "signature": signature},
             files={"file": (file_storage.filename, file_storage.stream, file_storage.mimetype)},
-            timeout=20,
+            timeout=60,
         )
         data = resp.json()
         url = data.get("secure_url")
         if not url:
-            print("[ANDY] Cloudinary upload failed:", data.get("error", data))
+            print("[ANDY] WARNING: Cloudinary image upload failed, falling back to local disk (lost on Render redeploy):", data.get("error", data))
             _rewind(file_storage)
         return url
     except Exception as exc:
@@ -298,12 +301,12 @@ def upload_video_to_cloudinary(file_storage):
             f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD_NAME}/video/upload",
             data={"api_key": CLOUDINARY_API_KEY, "timestamp": timestamp, "signature": signature},
             files={"file": (file_storage.filename, file_storage.stream, file_storage.mimetype)},
-            timeout=60,
+            timeout=120,
         )
         data = resp.json()
         url = data.get("secure_url")
         if not url:
-            print("[ANDY] Cloudinary upload failed:", data.get("error", data))
+            print("[ANDY] WARNING: Cloudinary video upload failed, falling back to local disk (lost on Render redeploy):", data.get("error", data))
             _rewind(file_storage)
         return url
     except Exception as exc:
@@ -419,6 +422,117 @@ print("[ANDY] Cloudinary:", "ON" if cloudinary_configured() else "OFF — set CL
 print("[ANDY] Email alerts:", (f"ON via {'Resend' if RESEND_API_KEY else 'SMTP'} -> {NOTIFY_EMAIL}" if email_configured() else "OFF — set RESEND_API_KEY, or SMTP_USER and SMTP_PASSWORD"))
 if RESEND_API_KEY and "resend.dev" in MAIL_FROM:
     print("[ANDY] NOTE: MAIL_FROM is Resend's test address, so only your own Resend account email will receive mail. Verify a domain in Resend and set MAIL_FROM to email clients.")
+
+# ---------------------------------------------------------------------------
+# RESEND INBOUND — receive emails sent to your Resend receiving address.
+# Setup: Resend dashboard -> Emails -> Receiving (use your *.resend.app address or add MX records for your
+# own domain), then Webhooks -> Add endpoint: https://YOUR-SITE/webhooks/resend  (event: email.received).
+# Copy the endpoint's signing secret into RESEND_WEBHOOK_SECRET (starts with whsec_). RESEND_API_KEY is
+# also needed, to download the message body. Each email is saved, shown at /admin/inbox and forwarded
+# to NOTIFY_EMAIL.
+# ---------------------------------------------------------------------------
+import hmac as _hmac
+
+RESEND_WEBHOOK_SECRET = os.environ.get("RESEND_WEBHOOK_SECRET", "").strip()
+
+
+def _verify_resend_signature(raw, headers):
+    """Svix-style signature check: HMAC-SHA256 over '<id>.<timestamp>.<body>'."""
+    if not RESEND_WEBHOOK_SECRET:
+        return False
+    msg_id = headers.get("svix-id", "")
+    ts = headers.get("svix-timestamp", "")
+    sigs = headers.get("svix-signature", "")
+    if not (msg_id and ts and sigs):
+        return False
+    try:
+        if abs(time.time() - int(ts)) > 300:  # reject replays older than 5 minutes
+            return False
+        key = base64.b64decode(RESEND_WEBHOOK_SECRET.split("_", 1)[-1])
+    except Exception:
+        return False
+    signed = msg_id.encode() + b"." + ts.encode() + b"." + raw
+    expected = base64.b64encode(_hmac.new(key, signed, hashlib.sha256).digest()).decode()
+    for part in sigs.split():
+        ver, _, sig = part.partition(",")
+        if ver == "v1" and _hmac.compare_digest(sig, expected):
+            return True
+    return False
+
+
+def _fetch_received_email(email_id):
+    """Downloads the full received message (the webhook only carries the headers)."""
+    if not RESEND_API_KEY:
+        return {}
+    try:
+        r = requests.get(f"https://api.resend.com/emails/receiving/{email_id}",
+                         headers={"Authorization": f"Bearer {RESEND_API_KEY}"}, timeout=15)
+        if r.status_code < 300:
+            return r.json()
+        print("[ANDY] Resend inbound fetch failed:", r.status_code, r.text[:200])
+    except Exception as exc:
+        print("[ANDY] Resend inbound fetch error:", exc)
+    return {}
+
+
+def _plain_from_html(html):
+    text = re.sub(r"(?is)<(script|style).*?</\1>", "", html or "")
+    text = re.sub(r"(?i)<br\s*/?>|</p>|</div>", "\n", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+@app.route("/webhooks/resend", methods=["POST"])
+def resend_webhook():
+    raw = request.get_data()
+    if not _verify_resend_signature(raw, request.headers):
+        return jsonify(ok=False, message="bad signature"), 401
+    event = request.get_json(silent=True) or {}
+    if event.get("type") != "email.received":
+        return jsonify(ok=True, ignored=True)
+    data = event.get("data") or {}
+    email_id = str(data.get("email_id") or data.get("id") or "")
+    if not email_id:
+        return jsonify(ok=False, message="no email id"), 400
+    conn = get_db()
+    try:
+        if conn.execute("SELECT 1 FROM inbound_emails WHERE email_id=?", (email_id,)).fetchone():
+            return jsonify(ok=True, duplicate=True)  # Resend retries: don't store/forward twice
+        full = _fetch_received_email(email_id)
+        sender = str(full.get("from") or data.get("from") or "")[:300]
+        to = full.get("to") or data.get("to") or ""
+        to = ", ".join(to) if isinstance(to, list) else str(to)
+        subject = str(full.get("subject") or data.get("subject") or "(no subject)")[:300]
+        body = full.get("text") or _plain_from_html(full.get("html")) or "(message body not available)"
+        body = body[:20000]
+        conn.execute("INSERT INTO inbound_emails (email_id, from_addr, to_addr, subject, body) VALUES (?, ?, ?, ?, ?)",
+                     (email_id, sender, to[:300], subject, body))
+        conn.commit()
+    finally:
+        conn.close()
+    send_email_async(NOTIFY_EMAIL, f"📥 {subject}"[:200],
+                     f"New email received\nFrom: {sender}\nTo: {to}\n\n{body[:5000]}\n\nAll received mail: {url_for('admin_inbox', _external=True)}\n")
+    return jsonify(ok=True)
+
+
+@app.route("/admin/inbox")
+def admin_inbox():
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM inbound_emails ORDER BY received_at DESC LIMIT 100").fetchall()
+    conn.close()
+    items = "".join(
+        f"<article><h3>{escape(r['subject'])}</h3><p class='m'>From {escape(r['from_addr'])} &middot; to {escape(r['to_addr'])} &middot; {escape(r['received_at'])}</p>"
+        f"<pre>{escape(r['body'])}</pre></article>" for r in rows) or "<p>No emails received yet.</p>"
+    page = ("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>Inbox | ANDY</title><style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px;background:#0A1426;color:#F1F5F9}"
+            "article{background:#12203a;border-radius:12px;padding:14px 16px;margin:12px 0}h3{margin:0 0 4px}.m{color:#9FB0C8;font-size:13px;margin:0 0 8px}"
+            "pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:0}a{color:#22C55E}</style></head><body>"
+            "<p><a href='/'>&larr; Home</a></p><h1>Inbox</h1>" + items + "</body></html>")
+    return Response(page, mimetype="text/html")
+
 
 # ---------------------------------------------------------------------------
 # WEB PUSH — browser notifications (like Temu on the web). They appear even
@@ -1111,7 +1225,7 @@ class _PGCursorWrapper:
 
 
 # Tables that have no "id" column (a plain "RETURNING id" on them is an error on Postgres)
-_PG_NO_ID_TABLES = {"identity_checks", "video_purchases", "feed_likes", "app_kv", "paystack_refs", "work_likes", "review_likes", "video_likes", "video_saves"}
+_PG_NO_ID_TABLES = {"identity_checks", "video_purchases", "feed_likes", "app_kv", "paystack_refs", "work_likes", "review_likes", "video_likes", "video_saves", "inbound_emails"}
 _pg_has_id = {}
 
 
@@ -1365,6 +1479,8 @@ def init_db():
         )
     """)
     conn.execute("CREATE TABLE IF NOT EXISTS app_kv (k TEXT PRIMARY KEY, v TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS inbound_emails (email_id TEXT PRIMARY KEY, from_addr TEXT, to_addr TEXT, subject TEXT, "
+                 "body TEXT, received_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS identity_checks (user_id INTEGER PRIMARY KEY, q1 TEXT, a1 TEXT, q2 TEXT, a2 TEXT, secret TEXT, "
                  "updated_at TEXT DEFAULT CURRENT_TIMESTAMP, failed INTEGER DEFAULT 0, locked_until TEXT DEFAULT '')")
     _add_column_if_missing(conn, "users", "reset_check", "TEXT DEFAULT ''")
@@ -1744,7 +1860,7 @@ TEMPLATES = {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>{% block title %}ANDY | Aluminum made simple{% endblock %}</title>
+<title>{% block title %}ANDY | Crafted in Aluminium. Built to Beautify.{% endblock %}</title>
 <meta name="description" content="{% block meta_description %}Andy makes and fits windows, doors, partitions and more. Browse the catalogue, get practical guidance, and request a service online.{% endblock %}">
 <meta name="theme-color" content="#0A1426">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('icon_png', size=32) }}">
@@ -1926,7 +2042,7 @@ TEMPLATES = {
       <div class="footer-grid">
         <div class="footer-brand">
           <div class="footer-logo"><span class="logo-mark"></span><span class="nav-word">ANDY<span>.</span></span></div>
-          <p class="footer-motto">Aluminum made simple.</p>
+          <p class="footer-motto">Crafted in Aluminium. Built to Beautify.</p>
           <p>Andy is starting with its own team of aluminum (alloy) fabricators. Every job runs through Andy, and you pay Andy.</p>
         </div>
         <div class="footer-col">
@@ -2611,10 +2727,10 @@ MORE_TEMPLATES_1 = {
   </div>
   {% endif %}
   <div class="hero-overlay">
-    <div class="hero-kicker">Aluminum made simple</div>
-    <h1 class="hero-name hero-headline">Find the Right Professional for the Job.</h1>
+    <div class="hero-kicker">All-in-one service provider</div>
+    <h1 class="hero-name hero-headline">Crafted in Aluminium. Built to Beautify.</h1>
     {% set old_tag = "Connecting you with trusted artisans when you need them." %}
-    <p class="hero-title">{% if site.tagline and site.tagline != old_tag %}{{ site.tagline }}{% else %}From home repairs to installations, Andy helps you connect with professionals for the work you need done.{% endif %}</p>
+    <p class="hero-title">{% if site.tagline and site.tagline != old_tag %}{{ site.tagline }}{% else %}Windows, doors, partitions and every aluminium service, simple and in one place.{% endif %}</p>
     {% if not user or user.role == 'customer' %}
     <div class="hero-actions">
       {% if user %}<a href="{{ url_for('request_service') }}" class="btn btn-purple">Request a Service</a>
@@ -3930,6 +4046,7 @@ MORE_TEMPLATES_3 = {
     <input type="text" name="sizes" placeholder="Sizes, comma separated (e.g. 3ft x 4ft, 4ft x 5ft)">
     <label style="font-size:12px;color:var(--text-muted);">Photo</label>
     <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp">
+    <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white, sharpened)</label>
     <label style="font-size:12px;color:var(--text-muted);">Demo video (optional)</label>
     <input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">
     <button class="btn btn-purple" type="submit">Add product</button>
@@ -3948,8 +4065,11 @@ MORE_TEMPLATES_3 = {
         <div class="video-info">
           <div class="video-title">{{ p.name }}</div>
           <div style="font-size:11px;color:var(--text-muted);">{{ p.category }} · ₦{{ "{:,}".format(p.price) }}{% if p.colour %} · {{ p.colour }}{% endif %}{% if p.style %} · {{ p.style }}{% endif %}</div>
-          <details class="cp-edit"><summary>Edit price and colours</summary>
-            <form method="POST" action="{{ url_for('update_product', product_id=p.id) }}" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <details class="cp-edit"><summary>Edit photo, price and colours</summary>
+            <form method="POST" action="{{ url_for('update_product', product_id=p.id) }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label style="font-size:12px;color:var(--text-muted);">Replace photo (optional)</label>
+              <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp">
+              <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white, sharpened)</label>
               <input type="number" name="price" value="{{ p.price }}" min="0" step="500" aria-label="Standard starting price">
               <input type="text" name="style" list="styleList" value="{{ p.style or '' }}" maxlength="60" placeholder="Style">
               {{ colour_grid(p.colour_prices) }}
@@ -4031,6 +4151,7 @@ MORE_TEMPLATES_3 = {
     <select name="category"><option value="">Category (optional)</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
     <textarea name="description" placeholder="What was the job? Size, materials, result" rows="3"></textarea>
     <input type="file" name="photos" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v" multiple required data-maxmb="95">
+    <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on photos</label>
     <p class="media-hint">Photos and videos. Videos keep their sound. Under 95 MB each.</p>
     <button class="btn btn-purple" type="submit">Publish to Our Work</button>
   </form>
@@ -4082,6 +4203,7 @@ MORE_TEMPLATES_3 = {
     <select name="category"><option value="">Category (optional)</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
     <textarea name="description" placeholder="Materials, size, anything worth noting" rows="3"></textarea>
     <input type="file" name="photos" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v" multiple required data-maxmb="95">
+    <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on photos</label>
     <p style="font-size:12px;color:var(--text-muted);">Up to 8 photos or videos (videos keep their sound, under 95 MB each). Do not show client names or phone numbers.</p>
     <button class="btn btn-purple" type="submit">Send to Andy for review</button>
   </form>
@@ -4724,6 +4846,7 @@ MORE_TEMPLATES_3 = {
     <input type="number" name="price" min="0" step="500" placeholder="Price in ₦ (leave empty or 0 to show 'Ask for a quote')">
     <textarea name="description" rows="2" maxlength="600" placeholder="Short description (optional)"></textarea>
     <input type="file" name="images" accept=".jpg,.jpeg,.png,.webp" multiple required>
+    <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white, sharpened)</label>
     <p class="media-hint">You can choose several photos at once. Each one becomes its own item and also appears in the Catalogue.</p>
     <button class="btn btn-purple" type="submit">Upload</button>
   </form>
@@ -5692,6 +5815,7 @@ function checkActual() {
       <select name="category"><option value="">Category (optional)</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
       <textarea name="description" placeholder="What was the job?" rows="2"></textarea>
       <input type="file" name="photos" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v" multiple data-maxmb="95">
+      <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on photos</label>
       <p class="media-hint">Photos and videos. Videos keep their sound. Under 95 MB each, MP4 works best.</p>
       <button class="btn btn-purple" type="submit">Post this work</button>
     </form>
@@ -6228,12 +6352,12 @@ body.push-gate-open { overflow: hidden; }
 .conv { --bg: #000000; --card-bg: #0A0A0A; --border: rgba(255,255,255,.16); --navy: #FFFFFF; --text-muted: #A3A3AA; background: #000; color: #fff; color-scheme: dark; border-color: rgba(255,255,255,.14); }
 .conv .chat-box { background: #000; }
 .conv .chat-messages { background-color: #000; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzODAgMTAwIj48ZyBvcGFjaXR5PSIuMiI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDYgMTApIHNjYWxlKDIuNykiPjxwYXRoIGQ9Ik0xMSAwIEwyMiAxOSBMMCAxOSBaIiBmaWxsPSIjMjJDNTVFIi8+PHJlY3QgeD0iLTYiIHk9IjciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iIzdGRERBNiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIiLz48L2c+PHRleHQgeD0iMTIyIiB5PSI2NiIgZm9udC1mYW1pbHk9IlBvcHBpbnMsIEludGVyLCBIZWx2ZXRpY2EsIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmb250LXNpemU9IjYyIiBmaWxsPSIjRkZGRkZGIj5BTkRZPHRzcGFuIGZpbGw9IiMyMkM1NUUiPi48L3RzcGFuPjwvdGV4dD48L2c+PC9zdmc+"); background-repeat: no-repeat; background-position: center 42%; background-size: min(78%, 320px) auto; background-attachment: scroll; }
-.conv .chat-messages .msg { background: #000; color: #fff; border: 1px solid #fff; box-shadow: none; }
-.conv .chat-messages .msg.role-customer { background: #0B6E3C; color: #fff; border-color: #0B6E3C; }
-.conv .chat-messages .msg.role-owner, .conv .chat-messages .msg.role-artisan { background: #000; color: #fff; border: 1px solid #fff; }
-.conv .chat-messages .msg-sender { color: #86EFAC; }
-.conv .chat-messages .msg.role-customer .msg-sender { color: #BBF7D0; }
-.conv .chat-messages .msg-meta { color: rgba(255,255,255,.62); }
+.conv .chat-messages .msg { background: #3A3A3F; color: #fff; border: 0; box-shadow: none; }
+.conv .chat-messages .msg.role-customer { background: #16A34A; color: #fff; }
+.conv .chat-messages .msg.role-owner, .conv .chat-messages .msg.role-artisan { background: #3A3A3F; color: #fff; }
+.conv .chat-messages .msg-sender { color: #D4D4D8; }
+.conv .chat-messages .msg.role-customer .msg-sender { color: #DCFCE7; }
+.conv .chat-messages .msg-meta { color: rgba(255,255,255,.7); }
 .conv .chat-messages .ticks { color: rgba(255,255,255,.55); }
 .conv .chat-messages .ticks-read { color: #4ADE80; }
 .conv .chat-messages .msg.role-customer .ticks-read { color: #BBF7D0; }
@@ -7305,6 +7429,71 @@ def _content_matches(ext, file_storage):
     return True
 
 
+try:
+    from PIL import Image, ImageOps, ImageEnhance
+except Exception:  # Pillow missing: uploads still work, just without enhancement
+    Image = None
+
+MAX_IMAGE_SIDE = 2000
+
+
+def _fix_lighting(img):
+    """Brightens dark/underexposed shots (and tames over-bright ones) by nudging the average
+    brightness towards a natural mid-tone, then adds a touch of colour so metal/glass looks alive."""
+    try:
+        mean = sum(i * c for i, c in enumerate(img.convert("L").histogram())) / float(img.width * img.height)
+        target = 135.0
+        if mean < 105 or mean > 185:
+            import math
+            gamma = math.log(target / 255.0) / math.log(max(mean, 1.0) / 255.0)  # <1 brightens, >1 darkens
+            gamma = min(max(gamma, 0.55), 1.6)
+            lut = [int(255 * ((i / 255.0) ** gamma)) for i in range(256)]
+            img = img.point(lut * len(img.getbands()))
+        return ImageEnhance.Color(img).enhance(1.08)
+    except Exception:
+        return img
+
+
+def _enhance_image(file_storage, ext):
+    """Fixes phone-photo rotation, shrinks huge photos, and gently improves contrast/sharpness.
+    Returns a replacement upload object, or the original file_storage if anything goes wrong."""
+    if Image is None or ext not in ("jpg", "jpeg", "png", "webp"):
+        return file_storage
+    try:
+        file_storage.stream.seek(0)
+        img = Image.open(file_storage.stream)
+        img = ImageOps.exif_transpose(img)
+        has_alpha = img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info)
+        img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
+        out = io.BytesIO()
+        if has_alpha:
+            img = img.convert("RGBA")
+            img.save(out, "PNG", optimize=True)
+            name, mime = "photo.png", "image/png"
+        else:
+            img = img.convert("RGB")
+            img = ImageOps.autocontrast(img, cutoff=0.5)
+            img = _fix_lighting(img)
+            img = ImageEnhance.Sharpness(img).enhance(1.25)
+            img.save(out, "JPEG", quality=88, optimize=True)
+            name, mime = "photo.jpg", "image/jpeg"
+        return _FakeFileStorage(out.getvalue(), name, mime)
+    except Exception as exc:
+        print("[ANDY] Image enhance skipped:", exc)
+        _rewind(file_storage)
+        return file_storage
+
+
+def clean_product_image(url):
+    """Enhance, remove background, put on white, square 1200px.
+    Needs the Cloudinary 'AI Background Removal' add-on; works only on Cloudinary URLs."""
+    if url and "res.cloudinary.com" in url and "/image/upload/" in url and "e_background_removal" not in url:
+        return url.replace(
+            "/image/upload/",
+            "/image/upload/e_background_removal/e_improve/e_sharpen:60/c_pad,w_1200,h_1200,b_white/f_jpg,q_auto/", 1)
+    return url
+
+
 def _save_attachment(file_storage, upload_dir, allow_video=False, allow_audio=False):
     """Saves an image, doc, voice note, or video attachment. Returns (stored_value, kind)
     or (None, None) if no usable file was given."""
@@ -7314,6 +7503,7 @@ def _save_attachment(file_storage, upload_dir, allow_video=False, allow_audio=Fa
     if ext in ALLOWED_PHOTO_EXT:
         if not _content_matches(ext, file_storage):
             return None, None
+        file_storage = _enhance_image(file_storage, ext)
         cloud_url = upload_media(file_storage)
         if cloud_url:
             return cloud_url, "image"
@@ -7881,12 +8071,15 @@ def services_add():
     for i, f in enumerate(files):
         stored, kind = _save_attachment(f, PRODUCTS_UPLOAD_DIR)
         if stored and kind == "image":
+            if request.form.get("clean_bg"):
+                stored = clean_product_image(stored)
             conn.execute("INSERT INTO products (name, category, description, price, sizes_csv, image_filename, video_url, colour, style) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                          (name + (f" {i + 1}" if len(files) > 1 else ""), category, description, price, size, stored, "", colour, style))
             saved += 1
     conn.commit()
     conn.close()
-    flash(f"{saved} photo{'s' if saved != 1 else ''} added to {category}." if saved else "Please choose at least one JPG, PNG or WEBP photo.", "success" if saved else "error")
+    skipped = len(files) - saved
+    flash((f"{saved} photo{'s' if saved != 1 else ''} added to {category}." + (f" {skipped} file(s) skipped (not a valid JPG/PNG/WEBP)." if skipped else "")) if saved else "Please choose at least one JPG, PNG or WEBP photo.", "success" if saved else "error")
     return redirect(back)
 
 
@@ -8235,6 +8428,14 @@ def post_job_message(job_id):
         text = mask_phone_numbers(text, keep_phones=keep) if text else text
 
     attachment_value, attachment_kind = _save_attachment(request.files.get("attachment"), ATTACHMENTS_UPLOAD_DIR, allow_audio=True)
+    up = request.files.get("attachment")
+    if up and up.filename and not attachment_value:
+        conn.close()
+        msg = "That file couldn't be sent. Use photos (JPG/PNG/WEBP), PDF, Word, Excel, text or a voice note."
+        if request.headers.get("X-Requested-With") == "fetch":
+            return jsonify(ok=False, message=msg), 400
+        flash(msg, "error")
+        return redirect(url_for("job_thread", job_id=job_id))
     if attachment_kind == "audio" and not text:
         text = "🎤 Voice message"
 
@@ -8807,7 +9008,9 @@ def upload_clip():
     title = request.form.get("title", "").strip()
     description = request.form.get("description", "").strip()
     video_url, _kind = _save_attachment(request.files.get("video"), VIDEOS_UPLOAD_DIR, allow_video=True)
-    if title:
+    if not (title and video_url):
+        flash("Give the clip a title and choose a valid video (MP4, MOV, WEBM or M4V).", "error")
+    else:
         conn = get_db()
         conn.execute(
             "INSERT INTO videos (artisan_id, title, description, is_paid, price, video_url) VALUES (?, ?, ?, 0, 0, ?)",
@@ -8832,7 +9035,9 @@ def upload_paid_clip():
     except ValueError:
         price = 0
     video_url, _kind = _save_attachment(request.files.get("video"), VIDEOS_UPLOAD_DIR, allow_video=True)
-    if title and price > 0:
+    if not (title and price > 0 and video_url):
+        flash("Give the clip a title, a price above 0, and choose a valid video (MP4, MOV, WEBM or M4V).", "error")
+    else:
         conn = get_db()
         conn.execute(
             "INSERT INTO videos (artisan_id, title, description, is_paid, price, video_url) VALUES (?, ?, ?, 1, ?, ?)",
@@ -8916,6 +9121,14 @@ def update_product(product_id):
     except ValueError:
         price = 0
     conn = get_db()
+    new_img = request.files.get("image")
+    if new_img and new_img.filename:
+        stored, kind = _save_attachment(new_img, PRODUCTS_UPLOAD_DIR)
+        if stored and kind == "image":
+            conn.execute("UPDATE products SET image_filename = ? WHERE id = ?",
+                         (clean_product_image(stored) if request.form.get("clean_bg") else stored, product_id))
+        else:
+            flash("The new photo wasn't accepted (use a real JPG, PNG or WEBP).", "error")
     conn.execute("UPDATE products SET price = ?, style = ?, colours_json = ? WHERE id = ?",
                  (price, _clean_short(request.form.get("style", "")), _parse_colour_prices(request.form), product_id))
     conn.commit()
@@ -9168,7 +9381,9 @@ def add_product():
     if file and file.filename:
         stored, kind = _save_attachment(file, PRODUCTS_UPLOAD_DIR)
         if stored and kind == "image":
-            image_value = stored
+            image_value = clean_product_image(stored) if request.form.get("clean_bg") else stored
+        else:
+            flash("The photo wasn't accepted (use a real JPG, PNG or WEBP). The item was added without it.", "error")
 
     video_value = ""
     video_file = request.files.get("video")
@@ -9176,6 +9391,8 @@ def add_product():
         stored_v, kind_v = _save_attachment(video_file, PRODUCTS_UPLOAD_DIR, allow_video=True)
         if stored_v and kind_v == "video":
             video_value = stored_v
+        else:
+            flash("The video wasn't accepted (use MP4, MOV, WEBM or M4V).", "error")
 
     conn = get_db()
     conn.execute(
@@ -9530,6 +9747,8 @@ def _save_work_media(conn, work_id, files, limit=8):
     n = 0
     for f in [f for f in files if f and f.filename][:limit]:
         stored, kind = _save_attachment(f, WORKS_UPLOAD_DIR, allow_video=True)
+        if stored and kind == "image" and request.form.get("clean_bg"):
+            stored = clean_product_image(stored)
         if stored and kind in ("image", "video"):
             conn.execute("INSERT INTO work_photos (work_id, filename, kind) VALUES (?, ?, ?)", (work_id, stored, kind))
             n += 1
