@@ -171,6 +171,10 @@ def enforce_site_controls():
         flash("The catalog is temporarily unavailable.", "error")
         return redirect(url_for("home"))
 
+    if endpoint in ("feed", "feed_post", "feed_delete", "feed_comment", "feed_comment_delete", "feed_like") and not site.get("feed_enabled", 1) and not is_owner(user):
+        flash("The feed is temporarily unavailable.", "error")
+        return redirect(url_for("home"))
+
     if endpoint in ("reels", "like_video", "save_video", "comment_video", "my_collection") and not site.get("reels_enabled", 1):
         flash("Reels are temporarily unavailable.", "error")
         return redirect(url_for("home"))
@@ -952,6 +956,8 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "hero")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 WORKS_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "works")
 os.makedirs(WORKS_UPLOAD_DIR, exist_ok=True)
+FEED_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "feed")
+os.makedirs(FEED_UPLOAD_DIR, exist_ok=True)
 VIDEOS_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "videos")
 os.makedirs(VIDEOS_UPLOAD_DIR, exist_ok=True)
 PRODUCTS_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "products")
@@ -1225,7 +1231,7 @@ class _PGCursorWrapper:
 
 
 # Tables that have no "id" column (a plain "RETURNING id" on them is an error on Postgres)
-_PG_NO_ID_TABLES = {"identity_checks", "video_purchases", "feed_likes", "app_kv", "paystack_refs", "work_likes", "review_likes", "video_likes", "video_saves", "inbound_emails"}
+_PG_NO_ID_TABLES = {"identity_checks", "video_purchases", "feed_likes", "app_kv", "paystack_refs", "work_likes", "review_likes", "video_likes", "video_saves", "inbound_emails", "fact_likes"}
 _pg_has_id = {}
 
 
@@ -1286,6 +1292,18 @@ def get_db():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def email_key(email):
+    """The 'real mailbox' behind an address, so a.b+1@gmail.com and ab@gmail.com count as the same person."""
+    email = (email or "").strip().lower()
+    local, _, domain = email.partition("@")
+    if domain in ("gmail.com", "googlemail.com"):
+        local = local.split("+", 1)[0].replace(".", "")
+        domain = "gmail.com"
+    elif "+" in local:
+        local = local.split("+", 1)[0]
+    return f"{local}@{domain}"
 
 
 def _add_column_if_missing(conn, table, column, coldef):
@@ -1487,6 +1505,9 @@ def init_db():
     conn.execute("CREATE TABLE IF NOT EXISTS paystack_refs (reference TEXT PRIMARY KEY, user_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     _add_column_if_missing(conn, "jobs", "escrow_held", "INTEGER DEFAULT 0")
     _add_column_if_missing(conn, "jobs", "paid_via", "TEXT DEFAULT ''")
+    _add_column_if_missing(conn, "users", "email_key", "TEXT DEFAULT ''")
+    for _r in conn.execute("SELECT id, email FROM users WHERE email_key IS NULL OR email_key = ''").fetchall():
+        conn.execute("UPDATE users SET email_key = ? WHERE id = ?", (email_key(_r["email"]), _r["id"]))
     _add_column_if_missing(conn, "jobs", "transfer_claimed", "INTEGER DEFAULT 0")
     _add_column_if_missing(conn, "jobs", "cancel_requested", "INTEGER DEFAULT 0")
     _add_column_if_missing(conn, "jobs", "cancel_reason", "TEXT DEFAULT ''")
@@ -1511,6 +1532,10 @@ def init_db():
     _add_column_if_missing(conn, "site_content", "maintenance_mode", "INTEGER DEFAULT 0")
     _add_column_if_missing(conn, "site_content", "signups_enabled", "INTEGER DEFAULT 1")
     _add_column_if_missing(conn, "site_content", "catalog_enabled", "INTEGER DEFAULT 1")
+    _add_column_if_missing(conn, "site_content", "feed_enabled", "INTEGER DEFAULT 1")
+    conn.execute("CREATE TABLE IF NOT EXISTS fact_posts (id {idc}, body TEXT NOT NULL, image TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)".replace("{idc}", "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"))
+    conn.execute("CREATE TABLE IF NOT EXISTS fact_likes (post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (post_id, user_id))")
+    conn.execute("CREATE TABLE IF NOT EXISTS fact_comments (id {idc}, post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)".replace("{idc}", "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"))
     _add_column_if_missing(conn, "site_content", "reels_enabled", "INTEGER DEFAULT 1")
     _add_column_if_missing(conn, "site_content", "tipped_videos_enabled", "INTEGER DEFAULT 1")
     _add_column_if_missing(conn, "site_content", "measure_enabled", "INTEGER DEFAULT 1")
@@ -1575,9 +1600,9 @@ def init_db():
     existing_owner_row = conn.execute("SELECT * FROM users WHERE email = ?", (owner_email,)).fetchone()
     if existing_owner_row is None:
         conn.execute(
-            "INSERT INTO users (name, email, password_hash, role, wallet, referral_code) "
-            "VALUES ('Danny', ?, ?, 'owner', 0, 'ANDY-ADMIN')",
-            (owner_email, generate_password_hash(owner_password)),
+            "INSERT INTO users (name, email, email_key, password_hash, role, wallet, referral_code) "
+            "VALUES ('Danny', ?, ?, ?, 'owner', 0, 'ANDY-ADMIN')",
+            (owner_email, email_key(owner_email), generate_password_hash(owner_password)),
         )
         conn.commit()
         if using_fallback_password:
@@ -1655,7 +1680,7 @@ def get_site_content():
     row = conn.execute("SELECT * FROM site_content ORDER BY id LIMIT 1").fetchone()
     conn.close()
     return dict(row) if row else {"tagline": "", "about_text": "", "maintenance_mode": 0, "signups_enabled": 1,
-                                   "catalog_enabled": 1, "reels_enabled": 1, "tipped_videos_enabled": 1, "measure_enabled": 1}
+                                   "catalog_enabled": 1, "feed_enabled": 1, "reels_enabled": 1, "tipped_videos_enabled": 1, "measure_enabled": 1}
 
 
 
@@ -1947,6 +1972,7 @@ TEMPLATES = {
         <a href="{{ url_for('services') }}" class="dup-tab {{ 'active' if active_page == 'services' }}"><span class="icon">🪟</span><span>Services</span></a>
         <a href="{{ url_for('catalog') }}" class="dup-tab {{ 'active' if active_page == 'catalog' }}"><span class="icon">🛒</span><span>Catalog</span></a>
         <a href="{{ url_for('works') }}" class="{{ 'active' if active_page == 'works' }}"><span class="icon">📸</span><span>Our Work</span></a>
+        {% if feed_enabled %}<a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}"><span class="icon">📰</span><span>Aluminium Facts</span></a>{% endif %}
       {% endif %}
 
       {% if user %}
@@ -1972,6 +1998,7 @@ TEMPLATES = {
           <a href="{{ url_for('admin_jobs') }}" class="dup-tab {{ 'active' if active_page == 'admin_jobs' }}"><span class="icon">📋</span><span>All Jobs</span></a>
           <a href="{{ url_for('dashboard_catalog') }}" class="{{ 'active' if active_page == 'dashboard_catalog' }}"><span class="icon">🛒</span><span>Manage Catalog</span></a>
           <a href="{{ url_for('admin_site') }}" class="{{ 'active' if active_page == 'admin_site' }}"><span class="icon">🖼️</span><span>Site Content</span></a>
+          <a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}"><span class="icon">📰</span><span>Aluminium Facts Feed</span></a>
           <a href="{{ url_for('admin_controls') }}" class="{{ 'active' if active_page == 'admin_controls' }}"><span class="icon">🎛️</span><span>Site Controls</span></a>
           <a href="{{ url_for('admin_learning') }}" class="{{ 'active' if active_page == 'admin_learning' }}"><span class="icon">📚</span><span>Upload Tips Videos</span></a>
         {% endif %}
@@ -2005,6 +2032,7 @@ TEMPLATES = {
         <a href="{{ url_for('home') }}#how-it-works">How it works</a>
         <a href="{{ url_for('home') }}#about">About</a>
         <a href="{{ url_for('works') }}" class="{{ 'active' if active_page == 'works' }}">Our Work</a>
+        {% if feed_enabled %}<a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}">Facts</a>{% endif %}
         <a href="{{ url_for('catalog') }}" class="{{ 'active' if active_page == 'catalog' }}">Catalogue</a>
         <a href="{{ url_for('home') }}#contact">Contact</a>
       </nav>
@@ -2744,6 +2772,19 @@ MORE_TEMPLATES_1 = {
   </div>
 </div>
 
+{% if todays_fact %}
+<section class="lp-section" id="todays-fact" style="padding-bottom:0;">
+  <a href="{{ url_for('feed') }}#fact-{{ todays_fact.id }}" class="info-card reveal" style="display:block;text-decoration:none;color:inherit;">
+    <span class="lp-eyebrow">📰 Today's aluminium fact</span>
+    <div style="display:flex;gap:14px;align-items:flex-start;margin-top:8px;">
+      {% if todays_fact.image %}<img src="{{ todays_fact.image|photo_url('feed') }}" alt="" loading="lazy" style="width:96px;height:96px;object-fit:cover;border-radius:12px;flex:none;">{% endif %}
+      <div style="font-size:16px;line-height:1.55;">{{ todays_fact.body[:220] }}{% if todays_fact.body|length > 220 %}…{% endif %}
+        <div style="margin-top:8px;font-size:13px;color:var(--accent);font-weight:600;">💬 {{ todays_fact.comment_count }} · Read more and ask a question →</div></div>
+    </div>
+  </a>
+</section>
+{% endif %}
+
 <section class="lp-section" id="services">
   <div class="lp-head reveal">
     <span class="lp-eyebrow">Services</span>
@@ -2906,13 +2947,6 @@ MORE_TEMPLATES_1 = {
     <div class="about-points">
       <div class="about-point reveal" style="--d:0ms"><span class="ap-ico">🎯</span><div><h3>Our purpose</h3><p>To make aluminum work simple: one place to ask, agree and follow the job.</p></div></div>
       <div class="about-point reveal" style="--d:80ms"><span class="ap-ico">🧩</span><div><h3>The problem we solve</h3><p>Finding a reliable fabricator, agreeing a clear price and knowing how the job is going can be hard. Andy keeps it all in one chat.</p></div></div>
-      <div class="about-point reveal" style="--d:160ms"><span class="ap-ico">✅</span><div><h3>What you get</h3>
-        <ul>
-          <li>An Andy artisan assigned to your job</li>
-          <li>Photo requests and in-app chat</li>
-          <li>A phone measuring tool for quick size estimates (always confirm with a tape measure)</li>
-          <li>One payment to Andy, with the artisan paid after the job</li>
-        </ul></div></div>
     </div>
     <a class="btn btn-outline about-link" href="{{ url_for('works') }}">See our work →</a>
   </div>
@@ -3837,6 +3871,7 @@ function filterChats() {
   {% set toggles = [('maintenance_mode','🚧 Maintenance Mode','Take the whole site offline except for you'),
                      ('signups_enabled','✍️ New Sign-ups','Let new clients create accounts'),
                      ('catalog_enabled','🛒 Catalog','Browsing, cart, and checkout'),
+                     ('feed_enabled','📰 Aluminium Facts Feed','Daily facts you post, with questions from clients'),
                      ('reels_enabled','🎬 Reels','Free how-to video feed'),
                      ('tipped_videos_enabled','⭐ Tipped Videos','The Coming Soon paid videos page'),
                      ('measure_enabled','📐 Measurement Assistant','Camera window measurement tool')] %}
@@ -5836,6 +5871,62 @@ function checkActual() {
 {% endblock %}
 ''',
 
+"feed.html": '''{% extends "base.html" %}
+{% block content %}
+<div class="section-title">📰 Aluminium Facts</div>
+<p class="works-intro">Facts, tips and news about aluminium windows, doors and partitions. Ask us about any product in the comments.</p>
+
+{% if is_owner_view %}
+  <div class="post-composer">
+    <form method="POST" action="{{ url_for('feed_post') }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea name="body" rows="3" maxlength="1500" placeholder="Today's aluminium fact…" required></textarea>
+      <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp">
+      <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on the photo</label>
+      <button class="btn btn-purple" type="submit">Post to feed</button>
+    </form>
+  </div>
+{% endif %}
+
+{% for p in posts %}
+  <article class="feed-post" id="fact-{{ p.id }}">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+      <b>Andy</b><span style="color:var(--text-muted);font-size:12px;">{{ p.created_at[:10] }}</span>
+      {% if is_owner_view %}
+      <form method="POST" action="{{ url_for('feed_delete', post_id=p.id) }}" onsubmit="return confirm('Delete this post and its comments?');" style="margin-left:auto;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline" type="submit" style="padding:4px 10px;font-size:12px;">Delete</button></form>
+      {% endif %}
+    </div>
+    <div class="feed-post-caption" style="white-space:pre-wrap;font-size:15px;line-height:1.6;">{{ p.body }}</div>
+    {% if p.image %}<img src="{{ p.image|photo_url('feed') }}" alt="Aluminium fact" loading="lazy" style="width:100%;border-radius:12px;margin-top:10px;">{% endif %}
+
+    <div style="margin-top:10px;"><button type="button" class="like-btn {{ 'liked' if p.liked }}" data-url="{{ url_for('feed_like', post_id=p.id) }}" aria-label="Like this fact"><span class="like-icon">{{ '♥' if p.liked else '♡' }}</span> <span class="like-count">{{ p.like_count }}</span></button></div>
+    <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+      <div style="font-size:13px;font-weight:600;margin-bottom:6px;">💬 {{ p.comments|length }} comment{{ '' if p.comments|length == 1 else 's' }}</div>
+      {% for c in p.comments %}
+        <div style="margin:8px 0;font-size:14px;line-height:1.5;">
+          <b>{{ c.name }}</b>{% if c.role == 'owner' %} <span style="background:#16A34A;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;">Andy</span>{% endif %}
+          <span style="color:var(--text-muted);font-size:12px;"> · {{ c.created_at[:16] }}</span>
+          {% if is_owner_view or (user and user.id == c.user_id) %}
+          <form method="POST" action="{{ url_for('feed_comment_delete', comment_id=c.id) }}" style="display:inline;" onsubmit="return confirm('Delete this comment?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:0;color:var(--text-muted);cursor:pointer;font-size:12px;">delete</button></form>
+          {% endif %}
+          <div style="white-space:pre-wrap;">{{ c.body }}</div>
+        </div>
+      {% endfor %}
+      {% if user %}
+      <form method="POST" action="{{ url_for('feed_comment', post_id=p.id) }}" style="display:flex;gap:8px;margin-top:8px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text" name="body" maxlength="500" placeholder="Ask about a product or add a comment…" required style="flex:1;">
+        <button class="btn btn-purple" type="submit">Send</button>
+      </form>
+      {% else %}
+      <p style="font-size:13px;color:var(--text-muted);margin-top:8px;"><a href="{{ url_for('home') }}#login" style="color:var(--accent);font-weight:600;">Log in</a> or <a href="{{ url_for('home') }}#signup" style="color:var(--accent);font-weight:600;">sign up</a> to comment or ask a question.</p>
+      {% endif %}
+    </div>
+  </article>
+{% else %}
+  <div class="info-card">No facts posted yet. Check back soon.</div>
+{% endfor %}
+{% endblock %}
+''',
+
 "works.html": '''{% extends "base.html" %}
 {% block content %}
 
@@ -7644,8 +7735,17 @@ def home():
         "(SELECT filename FROM work_photos WHERE work_id = work_posts.id AND COALESCE(kind, 'image') = 'image' ORDER BY id LIMIT 1) AS photo, "
         "(SELECT filename FROM work_photos WHERE work_id = work_posts.id AND kind = 'video' ORDER BY id LIMIT 1) AS video "
         "FROM work_posts WHERE COALESCE(status, 'approved') = 'approved' ORDER BY id DESC LIMIT 6").fetchall()]
+    todays_fact = None
+    try:
+        if get_site_content().get("feed_enabled", 1):
+            row = conn.execute("SELECT * FROM fact_posts ORDER BY id DESC LIMIT 1").fetchone()
+            if row:
+                todays_fact = dict(row)
+                todays_fact["comment_count"] = conn.execute("SELECT COUNT(*) AS c FROM fact_comments WHERE post_id=?", (row["id"],)).fetchone()["c"]
+    except Exception:
+        todays_fact = None
     conn.close()
-    return render_template("home.html", user=user, site=get_site_content(), hero_photos=get_hero_photos(),
+    return render_template("home.html", user=user, site=get_site_content(), hero_photos=get_hero_photos(), todays_fact=todays_fact,
                             recent_works=recent_works, about_slides=get_about_slides(), featured=get_featured_products(),
                             active_page="home", auto_open_auth=False)
 
@@ -7690,16 +7790,23 @@ def signup_customer():
     if problem:
         return _signup_fail(problem)
     conn = get_db()
-    if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+    if conn.execute("SELECT 1 FROM users WHERE email = ? OR email_key = ?", (email, email_key(email))).fetchone():
         conn.close()
         session["login_email"] = email
         flash("An account with that email already exists. Log in instead, or use \"Forgot your password?\".", "login_error")
         return redirect(url_for("home") + "#login")
 
-    cur = conn.execute(
-        "INSERT INTO users (name, email, password_hash, role, wallet, referral_code) VALUES (?, ?, ?, 'customer', 500, ?)",
-        (name, email, generate_password_hash(password), ""),
-    )
+    try:
+        cur = conn.execute(
+            "INSERT INTO users (name, email, email_key, password_hash, role, wallet, referral_code) VALUES (?, ?, ?, ?, 'customer', 500, ?)",
+            (name, email, email_key(email), generate_password_hash(password), ""),
+        )
+    except Exception:  # two sign-ups with the same email at the same moment: the database refuses the second
+        conn.rollback()
+        conn.close()
+        session["login_email"] = email
+        flash("An account with that email already exists. Log in instead, or use \"Forgot your password?\".", "login_error")
+        return redirect(url_for("home") + "#login")
     uid = cur.lastrowid
     conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"ANDY{uid:04d}", uid))
     conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Welcome bonus', 500)", (uid,))
@@ -7801,8 +7908,8 @@ def google_callback():
 
     random_password = pysecrets.token_hex(16)
     cur = conn.execute(
-        "INSERT INTO users (name, email, password_hash, role, wallet, referral_code) VALUES (?, ?, ?, 'customer', 500, ?)",
-        (name, email, generate_password_hash(random_password), ""),
+        "INSERT INTO users (name, email, email_key, password_hash, role, wallet, referral_code) VALUES (?, ?, ?, ?, 'customer', 500, ?)",
+        (name, email, email_key(email), generate_password_hash(random_password), ""),
     )
     uid = cur.lastrowid
     conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"ANDY{uid:04d}", uid))
@@ -8983,15 +9090,15 @@ def add_artisan():
         return redirect(url_for("admin_artisans"))
 
     conn = get_db()
-    if conn.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
+    if conn.execute("SELECT 1 FROM users WHERE email=? OR email_key=?", (email, email_key(email))).fetchone():
         conn.close()
         flash("An account with that email already exists.", "error")
         return redirect(url_for("admin_artisans"))
 
     initials = "".join([p[0] for p in name.split()[:2]]).upper()
     cur = conn.execute(
-        "INSERT INTO users (name, email, password_hash, role, wallet, referral_code) VALUES (?, ?, ?, 'artisan', 0, '')",
-        (name, email, generate_password_hash(password)),
+        "INSERT INTO users (name, email, email_key, password_hash, role, wallet, referral_code) VALUES (?, ?, ?, ?, 'artisan', 0, '')",
+        (name, email, email_key(email), generate_password_hash(password)),
     )
     uid = cur.lastrowid
     conn.execute(
@@ -9068,7 +9175,7 @@ def admin_controls():
         return redirect(url_for("home"))
     conn = get_db()
     if request.method == "POST":
-        flags = ["maintenance_mode", "signups_enabled", "catalog_enabled", "reels_enabled",
+        flags = ["maintenance_mode", "signups_enabled", "catalog_enabled", "feed_enabled", "reels_enabled",
                  "tipped_videos_enabled", "measure_enabled"]
         values = [1 if request.form.get(f) == "on" else 0 for f in flags]
         conn.execute(
@@ -9829,6 +9936,129 @@ def pro_page():
 # ---------------------------------------------------------------------------
 # OUR WORK (admin-posted portfolio)
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# FEED — "today's aluminium fact" posts by Andy, with comments / product questions from signed-in users.
+# Switch it on or off in Site Controls. Everyone (even visitors without an account) can read it.
+# ---------------------------------------------------------------------------
+
+@app.context_processor
+def _inject_feed_flag():
+    try:
+        return {"feed_enabled": bool(get_site_content().get("feed_enabled", 1))}
+    except Exception:
+        return {"feed_enabled": True}
+
+
+@app.route("/feed")
+def feed():
+    user = current_user()
+    conn = get_db()
+    posts = [dict(r) for r in conn.execute("SELECT * FROM fact_posts ORDER BY id DESC LIMIT 50").fetchall()]
+    for p in posts:
+        p["comments"] = [dict(c) for c in conn.execute(
+            "SELECT fact_comments.*, users.name AS name, users.role AS role FROM fact_comments "
+            "JOIN users ON users.id = fact_comments.user_id WHERE post_id=? ORDER BY fact_comments.id", (p["id"],)).fetchall()]
+        p["created_at"] = str(p.get("created_at") or "")
+        p["like_count"] = conn.execute("SELECT COUNT(*) AS c FROM fact_likes WHERE post_id=?", (p["id"],)).fetchone()["c"]
+        p["liked"] = bool(user and conn.execute("SELECT 1 FROM fact_likes WHERE post_id=? AND user_id=?", (p["id"], user["id"])).fetchone())
+        for c in p["comments"]:
+            c["created_at"] = str(c.get("created_at") or "")
+    conn.close()
+    return render_template("feed.html", user=user, site=get_site_content(), posts=posts, is_owner_view=is_owner(user), active_page="feed", auto_open_auth=False)
+
+
+@app.route("/feed/<int:post_id>/like", methods=["POST"])
+def feed_like(post_id):
+    conn = get_db()
+    ok = conn.execute("SELECT 1 FROM fact_posts WHERE id=?", (post_id,)).fetchone()
+    conn.close()
+    if not ok:
+        return jsonify({"error": "missing"}), 404
+    return _toggle_like("fact_likes", "post_id", post_id)
+
+
+@app.route("/feed/post", methods=["POST"])
+def feed_post():
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    body = (request.form.get("body") or "").strip()[:1500]
+    if not body:
+        flash("Write something to post.", "error")
+        return redirect(url_for("feed"))
+    image = ""
+    up = request.files.get("image")
+    if up and up.filename:
+        stored, kind = _save_attachment(up, FEED_UPLOAD_DIR)
+        if stored and kind == "image":
+            image = clean_product_image(stored) if request.form.get("clean_bg") else stored
+        else:
+            flash("The photo wasn't accepted (use a real JPG, PNG or WEBP). Posted without it.", "error")
+    conn = get_db()
+    conn.execute("INSERT INTO fact_posts (body, image) VALUES (?, ?)", (body, image))
+    conn.commit()
+    conn.close()
+    flash("Posted to the feed.", "success")
+    return redirect(url_for("feed"))
+
+
+@app.route("/feed/<int:post_id>/delete", methods=["POST"])
+def feed_delete(post_id):
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db()
+    conn.execute("DELETE FROM fact_comments WHERE post_id=?", (post_id,))
+    conn.execute("DELETE FROM fact_posts WHERE id=?", (post_id,))
+    conn.commit()
+    conn.close()
+    flash("Post deleted.", "success")
+    return redirect(url_for("feed"))
+
+
+@app.route("/feed/<int:post_id>/comment", methods=["POST"])
+def feed_comment(post_id):
+    user = require_login()
+    if not user:
+        flash("Log in to comment or ask a question.", "error")
+        return redirect(url_for("home") + "#login")
+    body = " ".join((request.form.get("body") or "").split())[:500]
+    if not body:
+        return redirect(url_for("feed") + f"#fact-{post_id}")
+    if _login_rate_limited(f"feedc:{user['id']}", 12):
+        flash("You're commenting very fast. Please wait a few minutes.", "error")
+        return redirect(url_for("feed") + f"#fact-{post_id}")
+    _record_login_attempt(f"feedc:{user['id']}")
+    conn = get_db()
+    post = conn.execute("SELECT id, body FROM fact_posts WHERE id=?", (post_id,)).fetchone()
+    if not post:
+        conn.close()
+        return redirect(url_for("feed"))
+    conn.execute("INSERT INTO fact_comments (post_id, user_id, body) VALUES (?, ?, ?)", (post_id, user["id"], body))
+    owners = [r["id"] for r in conn.execute("SELECT id FROM users WHERE role='owner'").fetchall()]
+    conn.commit()
+    conn.close()
+    if user["role"] != "owner":
+        send_push_to_users(owners, {"title": "New feed comment", "body": f"{user['name']}: {body[:100]}",
+                                    "url": url_for("feed") + f"#fact-{post_id}", "tag": f"feed-{post_id}"})
+        send_email_async(NOTIFY_EMAIL, "New comment on your feed", f"{user['name']} commented on “{post['body'][:60]}”:\n\n{body}\n\nReply: {url_for('feed', _external=True)}#fact-{post_id}\n")
+    return redirect(url_for("feed") + f"#fact-{post_id}")
+
+
+@app.route("/feed/comment/<int:comment_id>/delete", methods=["POST"])
+def feed_comment_delete(comment_id):
+    user = require_login()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db()
+    row = conn.execute("SELECT * FROM fact_comments WHERE id=?", (comment_id,)).fetchone()
+    if row and (is_owner(user) or row["user_id"] == user["id"]):
+        conn.execute("DELETE FROM fact_comments WHERE id=?", (comment_id,))
+        conn.commit()
+    conn.close()
+    return redirect(url_for("feed") + (f"#fact-{row['post_id']}" if row else ""))
+
 
 @app.route("/works", methods=["GET", "POST"])
 def works():
