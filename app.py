@@ -1486,6 +1486,10 @@ def init_db():
     _add_column_if_missing(conn, "users", "reset_check", "TEXT DEFAULT ''")
     conn.execute("CREATE TABLE IF NOT EXISTS paystack_refs (reference TEXT PRIMARY KEY, user_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     _add_column_if_missing(conn, "jobs", "escrow_held", "INTEGER DEFAULT 0")
+    _add_column_if_missing(conn, "jobs", "paid_via", "TEXT DEFAULT ''")
+    _add_column_if_missing(conn, "jobs", "transfer_claimed", "INTEGER DEFAULT 0")
+    _add_column_if_missing(conn, "jobs", "cancel_requested", "INTEGER DEFAULT 0")
+    _add_column_if_missing(conn, "jobs", "cancel_reason", "TEXT DEFAULT ''")
     if not conn.execute("SELECT 1 FROM app_kv WHERE k='escrow_backfill'").fetchone():
         # one-time: jobs already in progress were paid through the escrow flow
         conn.execute("UPDATE jobs SET escrow_held = 1 WHERE status = 'in_progress'")
@@ -1724,7 +1728,6 @@ def require_login():
 def require_owner():
     user = current_user()
     if not is_owner(user):
-        flash("Admin access only.", "error")
         return None
     return user
 
@@ -1895,7 +1898,7 @@ TEMPLATES = {
       <div class="splash-logo"><span class="logo-mark"></span><span class="splash-word">ANDY<span>.</span></span></div>
     </div>
     <div class="splash-shadow"></div>
-    <div class="splash-caption">The all-in-one service provider for you <span class="splash-smile">😊</span></div>
+    <div class="splash-caption">Crafted in Aluminium. Built to Beautify.</div>
   </div>
   <div class="splash-bar"><i></i></div>
   <div class="splash-tap">Tap to continue</div>
@@ -3139,9 +3142,21 @@ MORE_TEMPLATES_1 = {
   <form method="POST" action="{{ url_for('pay_for_job', job_id=job.id) }}" style="margin-bottom:16px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-gold" type="submit" style="width:100%;">Pay ₦{{ "{:,}".format(job.amount) }} &amp; Confirm — held in escrow</button>
   </form>
-  {% else %}
-  <div class="info-card" style="margin-bottom:16px;font-size:14px;">Agreed price: <b>₦{{ "{:,}".format(job.amount) }}</b>. Pay Andy using the details Andy shares in this chat.</div>
   {% endif %}
+  <div class="info-card" style="margin-bottom:16px;font-size:14px;line-height:1.6;">
+    <b>Pay by bank transfer</b> — agreed price <b>₦{{ "{:,}".format(job.amount) }}</b><br>
+    Account name: <b>{{ BANK_ACCOUNT_NAME }}</b><br>
+    Account number: <b>{{ BANK_ACCOUNT_NUMBER }}</b> ({{ BANK_NAME }})<br>
+    Reference: <b>ANDY-{{ job.id }}</b><br>
+    <span style="color:var(--text-muted);font-size:13px;">We will be using Paystack or OPay Cashier callback payments for a faster and safer request. Until then, transfer the exact amount and tap the button below. Pay Andy only, never the artisan.</span>
+    {% if job.transfer_claimed %}
+      <div style="margin-top:8px;"><b>⏳ Waiting for Andy to confirm your transfer.</b></div>
+    {% else %}
+      <form method="POST" action="{{ url_for('claim_transfer', job_id=job.id) }}" style="margin-top:10px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-gold" type="submit" style="width:100%;">I have paid ₦{{ "{:,}".format(job.amount) }}</button>
+      </form>
+    {% endif %}
+  </div>
 {% endif %}
 {% if is_customer_view and job.status == 'in_progress' %}
   <form method="POST" action="{{ url_for('complete_service_job', job_id=job.id) }}" style="margin-bottom:16px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -3238,10 +3253,24 @@ MORE_TEMPLATES_1 = {
   <div class="info-card pay-note">💳 Andy pays you after the job is complete. Do not ask for or accept payment from the client.</div>
   {% endif %}
 {% endif %}
-{% if is_customer_view and job.status in ('submitted', 'assigned') and job.category not in ('General Support', 'Feedback', 'Bug Report') %}
-  <form method="POST" action="{{ url_for('cancel_job', job_id=job.id) }}" style="margin-bottom:16px;" onsubmit="return confirm('Cancel this request?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn btn-outline" type="submit" style="width:100%;">Cancel this request</button>
+{% if is_customer_view and job.status in ('submitted', 'assigned', 'in_progress') and job.category not in ('General Support', 'Feedback', 'Bug Report') %}
+  {% if job.cancel_requested %}
+  <div class="info-card" style="margin-bottom:16px;font-size:14px;">⏳ Your cancellation request is with Andy. We will reply here.</div>
+  {% else %}
+  {% set needs_review = job.status == 'in_progress' or job.transfer_claimed %}
+  <form method="POST" action="{{ url_for('cancel_job', job_id=job.id) }}" style="margin-bottom:16px;" onsubmit="return confirm('{{ 'Ask Andy to cancel this job?' if needs_review else 'Cancel this request?' }}');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="reason" maxlength="300" placeholder="Reason (optional)" style="width:100%;margin-bottom:8px;">
+    <button class="btn btn-outline" type="submit" style="width:100%;">{{ 'Request cancellation' if needs_review else 'Cancel this request' }}</button>
   </form>
+  {% endif %}
+{% endif %}
+{% if is_owner_view and job.status == 'assigned' and job.amount and job.transfer_claimed %}
+  <form method="POST" action="{{ url_for('confirm_transfer', job_id=job.id) }}" style="margin-bottom:16px;" onsubmit="return confirm('Only confirm after the money is in your {{ BANK_NAME }} account. Continue?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-gold" type="submit" style="width:100%;">✓ Confirm ₦{{ "{:,}".format(job.amount) }} received</button>
+  </form>
+{% endif %}
+{% if is_owner_view and job.cancel_requested and job.status not in ('cancelled', 'completed') %}
+  <div class="info-card" style="margin-bottom:16px;font-size:14px;">⚠️ The client asked to cancel{% if job.cancel_reason %}: “{{ job.cancel_reason }}”{% endif %}. To approve, set the status below to <b>cancelled</b>{% if job.escrow_held %} — the payment is refunded{% endif %}.</div>
 {% endif %}
 {% if is_owner_view %}
   <div class="post-composer">
@@ -4013,6 +4042,11 @@ MORE_TEMPLATES_3 = {
       <div class="job-card">
         <div class="job-title">{{ o.name }} {% if o.size %}— {{ o.size }}{% endif %}</div>
         <div class="job-meta">Qty {{ o.quantity }} · ₦{{ "{:,}".format(o.amount) }} · <b>{{ o.status }}</b></div>
+        {% if o.status == 'paid' %}
+        <form method="POST" action="{{ url_for('cancel_order', order_id=o.id) }}" style="margin-top:8px;" onsubmit="return confirm('Cancel this order and refund your wallet?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline" type="submit">Cancel order</button>
+        </form>
+        {% endif %}
       </div>
     {% endfor %}
   </div>
@@ -4326,7 +4360,7 @@ MORE_TEMPLATES_3 = {
 
   <h2>10. Cancellations and Job Changes</h2>
   <p>Clients and service providers should communicate cancellations, rescheduling requests, and changes to agreed job requirements as early as reasonably possible.</p>
-  <p>A client can cancel a request from the job page before it has been paid for. After that, the client should contact Andy through the job chat. Andy may also cancel a job where necessary.</p>
+  <p>A client can cancel a request from the job page before it has been paid for. After payment, the client can request cancellation from the job page and Andy will review it and reply in the job chat. Andy may also cancel a job where necessary.</p>
   <p>Where a cancellation or change affects materials already purchased, work already completed, or other commitments, the parties should address those matters according to their existing agreement and applicable law.</p>
   <p>Andy may establish additional cancellation and scheduling procedures as its services develop.</p>
 
@@ -8589,10 +8623,35 @@ def _release_escrow(conn, job):
 
 def _refund_escrow(conn, job):
     took = conn.execute("UPDATE jobs SET escrow_held=0 WHERE id=? AND escrow_held=1", (job["id"],))
-    if took.rowcount == 1 and job.get("amount"):
+    if took.rowcount == 1 and job.get("amount") and job.get("paid_via") == "transfer":
+        # Paid by bank transfer: the money never entered the wallet, so Andy sends it back by transfer.
+        _post_system_message(conn, job["id"], f"Cancelled. Andy will refund ₦{job['amount']:,} to the client by bank transfer.")
+    elif took.rowcount == 1 and job.get("amount"):
         conn.execute("UPDATE users SET wallet = wallet + ? WHERE id=?", (job["amount"], job["customer_id"]))
         conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, ?, ?)",
                      (job["customer_id"], f"Refund: {job['title']} (cancelled)", job["amount"]))
+
+
+BANK_ACCOUNT_NAME = os.environ.get("BANK_ACCOUNT_NAME", "ORJI DANIEL PRECIOUS")
+BANK_ACCOUNT_NUMBER = os.environ.get("BANK_ACCOUNT_NUMBER", "7081008616")
+BANK_NAME = os.environ.get("BANK_NAME", "OPay")
+app.jinja_env.globals.update(BANK_ACCOUNT_NAME=BANK_ACCOUNT_NAME, BANK_ACCOUNT_NUMBER=BANK_ACCOUNT_NUMBER, BANK_NAME=BANK_NAME)
+
+
+def _alert_job_event(job, title, body, include_customer=False):
+    """Push + email the owner (and the assigned artisan) about something that happened on a job."""
+    conn = get_db()
+    ids = [r["id"] for r in conn.execute("SELECT id FROM users WHERE role='owner'").fetchall()]
+    if job["artisan_id"]:
+        t = conn.execute("SELECT user_id FROM artisans WHERE id=?", (job["artisan_id"],)).fetchone()
+        if t:
+            ids.append(t["user_id"])
+    if include_customer:
+        ids.append(job["customer_id"])
+    conn.close()
+    link = url_for("job_thread", job_id=job["id"])
+    send_push_to_users(ids, {"title": title, "body": body, "url": link, "tag": f"job-{job['id']}"})
+    send_email_async(NOTIFY_EMAIL, f"{title}: {job['title']}"[:200], f"{body}\n\nOpen: {url_for('job_thread', job_id=job['id'], _external=True)}\n")
 
 
 @app.route("/job/<int:job_id>/cancel", methods=["POST"])
@@ -8600,21 +8659,106 @@ def cancel_job(job_id):
     user = require_login()
     if not user or not is_customer(user):
         return redirect(url_for("home"))
+    reason = " ".join((request.form.get("reason") or "").split())[:300]
     conn = get_db()
     job = conn.execute("SELECT * FROM jobs WHERE id=? AND customer_id=?", (job_id, user["id"])).fetchone()
-    if not job or job["status"] not in ("submitted", "assigned") or (job["category"] or "") in ("General Support", "Feedback", "Bug Report"):
+    if not job or job["status"] not in ("submitted", "assigned", "in_progress") or (job["category"] or "") in ("General Support", "Feedback", "Bug Report"):
         conn.close()
         flash("This request can't be cancelled here. Message Andy in the chat and we will help.", "error")
         return redirect(url_for("job_thread", job_id=job_id))
-    conn.execute("UPDATE jobs SET status='cancelled' WHERE id=? AND status IN ('submitted', 'assigned')", (job_id,))
-    owners = [r["id"] for r in conn.execute("SELECT id FROM users WHERE role='owner'").fetchall()]
-    _post_system_message(conn, job_id, "The client cancelled this request.")
+    suffix = f" Reason: {reason}" if reason else ""
+    if job["status"] == "in_progress" or job["transfer_claimed"]:
+        # Money may already be paid, so Andy reviews it (and refunds) instead of it vanishing automatically.
+        if job["cancel_requested"]:
+            conn.close()
+            flash("Your cancellation request is already with Andy.", "success")
+            return redirect(url_for("job_thread", job_id=job_id))
+        conn.execute("UPDATE jobs SET cancel_requested=1, cancel_reason=? WHERE id=?", (reason, job_id))
+        _post_system_message(conn, job_id, "The client asked to cancel this job. Andy will review it and reply here." + suffix)
+        conn.commit()
+        conn.close()
+        _alert_job_event(job, "Cancellation requested", f"{user['name']} wants to cancel “{job['title']}”.{suffix}")
+        flash("Cancellation requested. Andy will review it and reply in this chat.", "success")
+        return redirect(url_for("job_thread", job_id=job_id))
+    done = conn.execute("UPDATE jobs SET status='cancelled', cancel_reason=? WHERE id=? AND status IN ('submitted', 'assigned')", (reason, job_id))
+    if done.rowcount == 1:
+        _post_system_message(conn, job_id, "The client cancelled this request." + suffix)
     conn.commit()
     conn.close()
-    send_push_to_users(owners, {"title": "Request cancelled", "body": f"{user['name']} cancelled “{job['title']}”.",
-                                "url": url_for("job_thread", job_id=job_id), "tag": f"job-{job_id}"})
+    if done.rowcount == 1:
+        _alert_job_event(job, "Request cancelled", f"{user['name']} cancelled “{job['title']}”.{suffix}")
     flash("Your request was cancelled.", "success")
     return redirect(url_for("job_thread", job_id=job_id))
+
+
+@app.route("/job/<int:job_id>/transfer-paid", methods=["POST"])
+def claim_transfer(job_id):
+    """Client taps 'I have paid' after sending a bank transfer. Andy confirms once the money is in the account."""
+    user = require_login()
+    if not user or not is_customer(user):
+        return redirect(url_for("home"))
+    conn = get_db()
+    job = conn.execute("SELECT * FROM jobs WHERE id=? AND customer_id=?", (job_id, user["id"])).fetchone()
+    if not job or job["status"] != "assigned" or not job["amount"]:
+        conn.close()
+        flash("This job isn't ready for payment yet.", "error")
+        return redirect(url_for("job_thread", job_id=job_id))
+    marked = conn.execute("UPDATE jobs SET transfer_claimed=1 WHERE id=? AND status='assigned' AND transfer_claimed=0", (job_id,))
+    if marked.rowcount == 1:
+        _post_system_message(conn, job_id, f"The client says they sent ₦{job['amount']:,} by bank transfer. Andy will confirm once it arrives.")
+    conn.commit()
+    conn.close()
+    if marked.rowcount == 1:
+        _alert_job_event(job, "Transfer to confirm", f"{user['name']} says they paid ₦{job['amount']:,} for “{job['title']}”. Check your {BANK_NAME} account, then confirm in the job page.")
+    flash("Thanks! Andy will confirm your transfer shortly.", "success")
+    return redirect(url_for("job_thread", job_id=job_id))
+
+
+@app.route("/job/<int:job_id>/confirm-transfer", methods=["POST"])
+def confirm_transfer(job_id):
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db()
+    job = conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if not job or job["status"] != "assigned" or not job["amount"]:
+        conn.close()
+        flash("This job isn't waiting for payment.", "error")
+        return redirect(url_for("job_thread", job_id=job_id))
+    moved = conn.execute("UPDATE jobs SET status='in_progress', escrow_held=1, paid_via='transfer', transfer_claimed=0 WHERE id=? AND status='assigned'", (job_id,))
+    if moved.rowcount == 1:
+        _post_system_message(conn, job_id, "Payment received by bank transfer. It is held until the job is marked complete.")
+    conn.commit()
+    conn.close()
+    if moved.rowcount == 1:
+        _alert_job_event(job, "Payment confirmed", f"Payment for “{job['title']}” was received. Work can start.", include_customer=True)
+    flash("Transfer confirmed. The job is now in progress.", "success")
+    return redirect(url_for("job_thread", job_id=job_id))
+
+
+@app.route("/order/<int:order_id>/cancel", methods=["POST"])
+def cancel_order(order_id):
+    """Client cancels a catalog order that Andy hasn't fulfilled yet; the coins go back to their wallet."""
+    user = require_login()
+    if not user or not is_customer(user):
+        return redirect(url_for("home"))
+    conn = get_db()
+    order = conn.execute("SELECT * FROM product_orders WHERE id=? AND customer_id=? AND status='paid'", (order_id, user["id"])).fetchone()
+    if not order:
+        conn.close()
+        flash("This order can't be cancelled (it may already be fulfilled).", "error")
+        return redirect(url_for("cart"))
+    took = conn.execute("UPDATE product_orders SET status='cancelled' WHERE id=? AND status='paid'", (order_id,))
+    if took.rowcount == 1:
+        conn.execute("UPDATE users SET wallet = wallet + ? WHERE id=?", (order["amount"], user["id"]))
+        conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, ?, ?)",
+                     (user["id"], "Refund: catalog order cancelled", order["amount"]))
+    conn.commit()
+    conn.close()
+    if took.rowcount == 1:
+        send_email_async(NOTIFY_EMAIL, "Catalog order cancelled", f"{user['name']} cancelled catalog order #{order_id} (₦{order['amount']:,}). It was refunded to their wallet.")
+    flash("Order cancelled and refunded to your wallet.", "success")
+    return redirect(url_for("cart"))
 
 
 @app.route("/job/<int:job_id>/review", methods=["POST"])
