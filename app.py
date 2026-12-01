@@ -80,7 +80,7 @@ def set_security_headers(response):
 # rejects the request if the token is missing or doesn't match the one
 # tied to the visitor's session, blocking cross-site request forgery.
 _ERROR_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__ | ANDY</title><style>
+<title>__TITLE__ | DEES ALUMINIUM</title><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0A1426;color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Segoe UI',Roboto,Arial,sans-serif;padding:20px;box-sizing:border-box}
 .c{max-width:380px;text-align:center}h1{font-size:22px;margin:10px 0 8px}p{color:#9FB0C8;line-height:1.55;margin:0 0 18px;font-size:15px}
 a{display:inline-block;background:#22C55E;color:#04140A;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:12px}.e{font-size:44px}
@@ -143,7 +143,7 @@ def check_csrf():
 
 
 _SITE_CONTROL_EXEMPT_ENDPOINTS = {
-    "icon_png", "og_image", "web_manifest", "robots_txt", "sitemap_xml",
+    "icon_png", "favicon_ico", "og_image", "web_manifest", "robots_txt", "sitemap_xml",
     "login", "logout", "login_google", "google_callback", "static", "style_css",
     "admin_site", "admin_controls", "admin_dashboard", "admin_artisans", "add_artisan",
     "toggle_artisan", "admin_jobs", "admin_chats", "job_thread", "post_job_message",
@@ -224,7 +224,7 @@ def _record_login_attempt(key):
 # ---------------------------------------------------------------------------
 # SUPABASE — one connection string for the database itself.
 # ---------------------------------------------------------------------------
-SUPABASE_DB_URL = os.environ.get("SUPABASE_DB_URL", "REPLACE_ME")
+SUPABASE_DB_URL = (os.environ.get("SUPABASE_DB_URL") or os.environ.get("DATABASE_URL") or "REPLACE_ME").strip() or "REPLACE_ME"
 
 
 def supabase_db_configured():
@@ -254,9 +254,15 @@ def google_configured():
 # ---------------------------------------------------------------------------
 # CLOUDINARY — image/video storage.
 # ---------------------------------------------------------------------------
-CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "REPLACE_ME")
-CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "REPLACE_ME")
-CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "REPLACE_ME")
+CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "REPLACE_ME").strip()
+CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "REPLACE_ME").strip()
+CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "REPLACE_ME").strip()
+# Cloudinary's own single-line format also works: CLOUDINARY_URL=cloudinary://API_KEY:API_SECRET@CLOUD_NAME
+_cu = os.environ.get("CLOUDINARY_URL", "").strip()
+if _cu.startswith("cloudinary://") and "@" in _cu and ":" in _cu.split("://", 1)[1].split("@")[0]:
+    _cred, _cloud = _cu.split("://", 1)[1].rsplit("@", 1)
+    CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET = _cred.split(":", 1)
+    CLOUDINARY_CLOUD_NAME = _cloud.strip()
 
 
 def cloudinary_configured():
@@ -519,6 +525,44 @@ def resend_webhook():
     return jsonify(ok=True)
 
 
+@app.route("/admin/storage-check")
+def admin_storage_check():
+    """Owner-only: tests the Cloudinary connection and counts photos that live on the (temporary) server disk."""
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    lines = [f"Database: {'Supabase/Postgres (permanent)' if supabase_db_configured() else 'LOCAL FILE (temporary, wiped on redeploy)'}",
+             f"Cloudinary keys found: {'YES' if cloudinary_configured() else 'NO (uploads go to the temporary disk)'}",
+             f"Cloud name: {CLOUDINARY_CLOUD_NAME if cloudinary_configured() else '-'}"]
+    if cloudinary_configured():
+        try:
+            tiny = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+            ts = str(int(time.time()))
+            sig = hashlib.sha1(f"timestamp={ts}{CLOUDINARY_API_SECRET}".encode()).hexdigest()
+            r = requests.post(f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD_NAME}/image/upload",
+                              data={"api_key": CLOUDINARY_API_KEY, "timestamp": ts, "signature": sig},
+                              files={"file": ("t.png", tiny, "image/png")}, timeout=30)
+            d = r.json()
+            lines.append("Test upload: WORKS (photos will be kept)" if d.get("secure_url") else f"Test upload: FAILED -> {d.get('error', d)}")
+        except Exception as exc:
+            lines.append(f"Test upload: FAILED -> {exc}")
+    conn = get_db()
+    checks = [("Catalogue / service photos", "products", "image_filename"), ("Our Work photos", "work_photos", "filename"),
+              ("Profile photos", "users", "avatar_filename"), ("Facts feed photos", "fact_posts", "image")]
+    lines.append("")
+    lines.append("Photos still stored on the temporary disk (these vanish on redeploy and must be re-uploaded):")
+    for label, table, col in checks:
+        try:
+            n = conn.execute(f"SELECT COUNT(*) AS c FROM {table} WHERE {col} IS NOT NULL AND {col} <> '' AND {col} NOT LIKE 'http%'").fetchone()["c"]
+        except Exception:
+            n = "?"
+        lines.append(f"  {label}: {n}")
+    conn.close()
+    lines.append("")
+    lines.append("PDF / Word / Excel attachments in chats are always kept on the disk and are not saved by Cloudinary here.")
+    return Response("<pre style=\"font:15px/1.6 monospace;padding:20px;white-space:pre-wrap\">" + escape("\n".join(lines)) + "</pre>", mimetype="text/html")
+
+
 @app.route("/admin/inbox")
 def admin_inbox():
     user = require_owner()
@@ -531,7 +575,7 @@ def admin_inbox():
         f"<article><h3>{escape(r['subject'])}</h3><p class='m'>From {escape(r['from_addr'])} &middot; to {escape(r['to_addr'])} &middot; {escape(r['received_at'])}</p>"
         f"<pre>{escape(r['body'])}</pre></article>" for r in rows) or "<p>No emails received yet.</p>"
     page = ("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-            "<title>Inbox | ANDY</title><style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px;background:#0A1426;color:#F1F5F9}"
+            "<title>Inbox</title><style>body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px;background:#0A1426;color:#F1F5F9}"
             "article{background:#12203a;border-radius:12px;padding:14px 16px;margin:12px 0}h3{margin:0 0 4px}.m{color:#9FB0C8;font-size:13px;margin:0 0 8px}"
             "pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin:0}a{color:#22C55E}</style></head><body>"
             "<p><a href='/'>&larr; Home</a></p><h1>Inbox</h1>" + items + "</body></html>")
@@ -726,7 +770,7 @@ self.addEventListener('push', function(event) {
         var c = list[i];
         try { if (c.focused && new URL(c.url).pathname === url) return; } catch (e) {}
       }
-      return self.registration.showNotification(data.title || 'ANDY', {
+      return self.registration.showNotification(data.title || 'Dees Aluminium', {
         body: data.body || '',
         icon: '/push-icon.png',
         badge: '/push-icon.png',
@@ -845,28 +889,93 @@ def _logo_png(w, h, mark_frac):
     return _png_encode(w, h, rows)
 
 
-def _cached_png(data):
+BRAND_NAME = os.environ.get("BRAND_NAME", "Dees Aluminium")
+BRAND_SHORT = os.environ.get("BRAND_SHORT", "DEES")
+BRAND_SERVICE = os.environ.get("BRAND_SERVICE", "Aluminium Service Provider")
+BRAND_MOTTO = os.environ.get("BRAND_MOTTO", "Built to Trust. Built to Beautify.")
+app.jinja_env.globals.update(BRAND_NAME=BRAND_NAME, BRAND_SHORT=BRAND_SHORT, BRAND_SERVICE=BRAND_SERVICE, BRAND_MOTTO=BRAND_MOTTO)
+
+_logo_cache = {}
+
+
+def _current_logo_value():
+    try:
+        conn = get_db()
+        row = conn.execute("SELECT logo_url FROM site_content ORDER BY id LIMIT 1").fetchone()
+        conn.close()
+        return (row["logo_url"] if row else "") or ""
+    except Exception:
+        return ""
+
+
+def _logo_image():
+    """The uploaded logo as a Pillow image (RGBA), or None when no logo has been uploaded."""
+    value = _current_logo_value()
+    if not value or Image is None:
+        return None
+    if value in _logo_cache:
+        return _logo_cache[value].copy()
+    try:
+        if value.startswith("http"):
+            data = requests.get(value, timeout=15).content
+        else:
+            with open(os.path.join(LOGO_UPLOAD_DIR, value), "rb") as fh:
+                data = fh.read()
+        img = Image.open(io.BytesIO(data)).convert("RGBA")
+    except Exception as exc:
+        print("[ANDY] Could not load the logo:", exc)
+        return None
+    _logo_cache.clear()
+    _logo_cache[value] = img
+    return img.copy()
+
+
+def _logo_on_canvas(w, h, frac):
+    """Uploaded logo centred on the dark brand colour, filling `frac` of the canvas."""
+    logo = _logo_image()
+    if logo is None:
+        return None
+    canvas = Image.new("RGBA", (w, h), _ICON_BG + (255,))
+    logo.thumbnail((int(w * frac), int(h * frac)))
+    canvas.alpha_composite(logo, ((w - logo.width) // 2, (h - logo.height) // 2))
+    out = io.BytesIO()
+    canvas.convert("RGB").save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def _cached_png(data, custom=False):
     resp = Response(data, mimetype="image/png")
-    resp.headers["Cache-Control"] = "public, max-age=604800"
+    resp.headers["Cache-Control"] = "public, max-age=3600" if custom else "public, max-age=604800"
     return resp
 
 
 @app.route("/icon/<int:size>.png")
 def icon_png(size):
-    if size not in (32, 180, 192, 512):
+    if size not in (32, 48, 96, 180, 192, 512):
         return Response("Not found", status=404)
+    custom = _logo_on_canvas(size, size, 0.8)
+    if custom:
+        return _cached_png(custom, custom=True)
     return _cached_png(_logo_png(size, size, 0.56))
+
+
+@app.route("/favicon.ico")
+def favicon_ico():
+    return icon_png(48)
 
 
 @app.route("/og-image.png")
 def og_image():
+    custom = _logo_on_canvas(1200, 630, 0.6)
+    if custom:
+        return _cached_png(custom, custom=True)
     return _cached_png(_logo_png(1200, 630, 0.42))
 
 
 @app.route("/manifest.webmanifest")
 def web_manifest():
     data = {
-        "name": "ANDY", "short_name": "ANDY",
+        "name": BRAND_NAME, "short_name": BRAND_NAME[:12],
         "description": "Windows, doors, partitions and more. Browse, get guidance and request a service.",
         "start_url": "/", "scope": "/", "display": "standalone",
         "background_color": "#0A1426", "theme_color": "#0A1426",
@@ -957,6 +1066,8 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 WORKS_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "works")
 os.makedirs(WORKS_UPLOAD_DIR, exist_ok=True)
 FEED_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "feed")
+LOGO_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "logo")
+os.makedirs(LOGO_UPLOAD_DIR, exist_ok=True)
 os.makedirs(FEED_UPLOAD_DIR, exist_ok=True)
 VIDEOS_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "videos")
 os.makedirs(VIDEOS_UPLOAD_DIR, exist_ok=True)
@@ -1533,6 +1644,7 @@ def init_db():
     _add_column_if_missing(conn, "site_content", "signups_enabled", "INTEGER DEFAULT 1")
     _add_column_if_missing(conn, "site_content", "catalog_enabled", "INTEGER DEFAULT 1")
     _add_column_if_missing(conn, "site_content", "feed_enabled", "INTEGER DEFAULT 1")
+    _add_column_if_missing(conn, "site_content", "logo_url", "TEXT DEFAULT ''")
     conn.execute("CREATE TABLE IF NOT EXISTS fact_posts (id {idc}, body TEXT NOT NULL, image TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)".replace("{idc}", "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"))
     conn.execute("CREATE TABLE IF NOT EXISTS fact_likes (post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (post_id, user_id))")
     conn.execute("CREATE TABLE IF NOT EXISTS fact_comments (id {idc}, post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)".replace("{idc}", "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"))
@@ -1888,17 +2000,18 @@ TEMPLATES = {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>{% block title %}ANDY | Crafted in Aluminium. Built to Beautify.{% endblock %}</title>
-<meta name="description" content="{% block meta_description %}Andy makes and fits windows, doors, partitions and more. Browse the catalogue, get practical guidance, and request a service online.{% endblock %}">
+<title>{% block title %}{{ BRAND_NAME }} | {{ BRAND_SERVICE }}{% endblock %}</title>
+<meta name="description" content="{% block meta_description %}{{ BRAND_NAME }} makes and fits windows, doors, partitions and more. Browse the catalogue, get practical guidance, and request a service online.{% endblock %}">
 <meta name="theme-color" content="#0A1426">
+<link rel="icon" type="image/png" sizes="48x48" href="{{ url_for('icon_png', size=48) }}">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('icon_png', size=32) }}">
 <link rel="apple-touch-icon" href="{{ url_for('icon_png', size=180) }}">
 <link rel="manifest" href="{{ url_for('web_manifest') }}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ANDY">
+<meta name="apple-mobile-web-app-title" content="{{ BRAND_SHORT|title }}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta property="og:site_name" content="ANDY">
+<meta property="og:site_name" content="{{ BRAND_NAME }}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{ self.title()|striptags|trim }}">
 <meta property="og:description" content="{{ self.meta_description()|striptags|trim }}">
@@ -1916,14 +2029,14 @@ TEMPLATES = {
 <body class="theme-{{ user.theme if user else 'green' }} {{ 'dark-mode' if dark }} {{ 'guest-site' if not user }}">
 
 {% if request.endpoint == 'home' %}
-<div id="splash" aria-label="ANDY">
+<div id="splash" aria-label="{{ BRAND_NAME }}">
   <div class="splash-glow"></div>
   <div class="splash-center">
     <div class="splash-float">
-      <div class="splash-logo"><span class="logo-mark"></span><span class="splash-word">ANDY<span>.</span></span></div>
+      <div class="splash-logo">{% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}<span class="splash-word">{{ BRAND_NAME|upper }}<span>.</span></span></div>
     </div>
     <div class="splash-shadow"></div>
-    <div class="splash-caption">Crafted in Aluminium. Built to Beautify.</div>
+    <div class="splash-caption">{{ BRAND_SERVICE }}<br><span style="opacity:.8;font-weight:500;">{{ BRAND_MOTTO }}</span></div>
   </div>
   <div class="splash-bar"><i></i></div>
   <div class="splash-tap">Tap to continue</div>
@@ -1931,8 +2044,8 @@ TEMPLATES = {
 {% endif %}
 
 <div class="mobile-topbar">
-  <span class="logo-mark"></span>
-  <span class="mobile-topbar-title">ANDY.</span>
+  {% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}
+  <span class="mobile-topbar-title">{{ BRAND_SHORT }}.</span>
   {% set sm = true %}<button type="button" class="mode-switch{{ ' sm' if sm }}" role="switch" aria-checked="{{ 'true' if dark else 'false' }}" aria-label="Dark mode" onclick="toggleMode()"><span class="ms-ico ms-sun">☀️</span><span class="ms-ico ms-moon">🌙</span><span class="ms-knob"></span></button>
   <a href="{{ url_for('contact_support') if (user and user.role in ('customer', 'artisan')) else url_for('help_page') }}" class="help-icon-btn" title="Help / Client Care" aria-label="Help and client care">💬</a>
   <button onclick="toggleMenu()" class="hamburger-btn{% if user %} dup-tab{% endif %}" aria-label="Open menu" aria-expanded="false">☰</button>
@@ -1950,7 +2063,7 @@ TEMPLATES = {
 <div class="app-shell">
   <div class="sidebar" id="sidebar" role="navigation" aria-label="Main menu">
     <button type="button" class="menu-close" onclick="toggleMenu()" aria-label="Close menu">✕</button>
-    <div class="logo"><span class="logo-mark"></span><span class="nav-word">ANDY<span>.</span></span></div>
+    <div class="logo">{% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}<span class="nav-word">{{ BRAND_SHORT }}<span>.</span></span></div>
 
     {% if user %}
       <div class="sidebar-profile">
@@ -2025,7 +2138,7 @@ TEMPLATES = {
   <div class="content-area">
     {% if not user %}
     <header class="site-nav" id="siteNav">
-      <a class="site-nav-logo" href="{{ url_for('home') }}"><span class="logo-mark"></span><span class="nav-word">ANDY<span>.</span></span></a>
+      <a class="site-nav-logo" href="{{ url_for('home') }}">{% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}<span class="nav-word">{{ BRAND_SHORT }}<span>.</span></span></a>
       <nav class="site-nav-links">
         <a href="{{ url_for('home') }}" class="{{ 'active' if active_page == 'home' }}">Home</a>
         <a href="{{ url_for('services') }}" class="{{ 'active' if active_page == 'services' }}">Services</a>
@@ -2072,7 +2185,7 @@ TEMPLATES = {
     <footer class="site-footer">
       <div class="footer-grid">
         <div class="footer-brand">
-          <div class="footer-logo"><span class="logo-mark"></span><span class="nav-word">ANDY<span>.</span></span></div>
+          <div class="footer-logo">{% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}<span class="nav-word">{{ BRAND_NAME }}<span>.</span></span></div>
           <p class="footer-motto">Crafted in Aluminium. Built to Beautify.</p>
           <p>Andy is starting with its own team of aluminum (alloy) fabricators. Every job runs through Andy, and you pay Andy.</p>
         </div>
@@ -2100,10 +2213,10 @@ TEMPLATES = {
           {% if not (contact.phone or contact.whatsapp or contact.email or contact.address) %}<span>Sign up to chat with Andy directly.</span>{% endif %}
         </div>
       </div>
-      <div class="footer-bottom">© {{ current_year }} ANDY. All rights reserved. <span class="footer-legal"><a href="{{ url_for('terms') }}">Terms &amp; Conditions</a><a href="{{ url_for('privacy') }}">Privacy Policy</a></span></div>
+      <div class="footer-bottom">© {{ current_year }} {{ BRAND_NAME }}. All rights reserved. <span class="footer-legal"><a href="{{ url_for('terms') }}">Terms &amp; Conditions</a><a href="{{ url_for('privacy') }}">Privacy Policy</a></span></div>
     </footer>
     {% else %}
-    <div class="app-footer">© {{ current_year }} ANDY · <a href="{{ url_for('terms') }}">Terms</a> · <a href="{{ url_for('privacy') }}">Privacy</a></div>
+    <div class="app-footer">© {{ current_year }} {{ BRAND_NAME }} · <a href="{{ url_for('terms') }}">Terms</a> · <a href="{{ url_for('privacy') }}">Privacy</a></div>
     {% endif %}
   </div>
 </div>
@@ -2652,8 +2765,8 @@ window.startAndyTour = function() {
   <div class="modal-box">
     <span class="close-btn" onclick="closeAuth()">&times;</span>
     <div class="modal-brand">
-      <span class="logo-mark"></span>
-      <span class="modal-brand-name">ANDY.</span>
+      {% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}
+      <span class="modal-brand-name">{{ BRAND_SHORT }}.</span>
     </div>
 
     <div id="signupForm">
@@ -3837,6 +3950,17 @@ function filterChats() {
     <textarea name="about_text" rows="5">{{ site.about_text }}</textarea>
     <button class="btn btn-purple" type="submit">Save</button>
   </form>
+</div>
+
+<div class="section">
+  <div class="section-title" style="font-size:14px;">Logo</div>
+  {% if brand_logo %}<img src="{{ brand_logo }}" alt="Current logo" style="height:80px;border-radius:12px;background:#0A1426;padding:8px;margin-bottom:8px;">{% endif %}
+  <form method="POST" action="{{ url_for('upload_logo') }}" enctype="multipart/form-data" class="auth-form" style="max-width:340px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="file" name="logo" accept=".png,.jpg,.jpeg,.webp" required>
+    <div style="font-size:12px;color:var(--text-muted);">Square PNG with a transparent background, at least 512×512, works best. It shows on the splash screen, menus, browser tab, phone icon and link previews.</div>
+    <button class="btn btn-purple" type="submit">Save logo</button>
+  </form>
+  {% if brand_logo %}<form method="POST" action="{{ url_for('upload_logo') }}" style="margin-top:8px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="remove" value="1"><button class="btn btn-outline" type="submit">Remove logo</button></form>{% endif %}
 </div>
 
 <div class="section">
@@ -6040,7 +6164,7 @@ function checkActual() {
 
 "maintenance.html": '''<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ANDY — Back soon</title>
 <style>body{margin:0;background:#0A1020;color:#fff;font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;}.box{max-width:360px;}.logo{font-size:40px;margin-bottom:10px;}h1{font-size:22px;margin:10px 0;}p{color:#9ca3af;font-size:14px;line-height:1.6;}</style>
-</head><body><div class="box"><div class="logo">🔺</div><h1>ANDY is taking a short break</h1><p>We are doing some maintenance right now. Please check back shortly.</p><p style="margin-top:28px"><a href="/staff-login" style="color:#4b5563;font-size:12px">Staff login</a></p></div></body></html>
+</head><body><div class="box"><div class="logo">🔺</div><h1>{{ BRAND_NAME }} is taking a short break</h1><p>We are doing some maintenance right now. Please check back shortly.</p><p style="margin-top:28px"><a href="/staff-login" style="color:#4b5563;font-size:12px">Staff login</a></p></div></body></html>
 ''',
 
 }
@@ -7209,6 +7333,12 @@ html.no-splash #splash { display: none; }
   filter: drop-shadow(0 0 28px rgba(34,197,94,.45));
 }
 .splash-word span { color: var(--accent); }
+.splash-logo { flex-direction: column; text-align: center; gap: .25em; }
+.splash-word { font-size: .36em; line-height: 1.1; letter-spacing: .04em; }
+.splash-caption { text-align: center; line-height: 1.5; }
+.brand-img { display: block; object-fit: contain; height: 34px; width: auto; max-width: 120px; border-radius: 8px; }
+.splash-logo .brand-img { height: .95em; max-width: 70vw; border-radius: 16px; }
+.mobile-topbar .brand-img { height: 28px; }
 .splash-logo .logo-mark {
   border-left: .55em solid transparent; border-right: .55em solid transparent;
   border-bottom: .95em solid var(--accent);
@@ -7619,7 +7749,7 @@ def clean_product_image(url):
     return url
 
 
-def _save_attachment(file_storage, upload_dir, allow_video=False, allow_audio=False):
+def _save_attachment(file_storage, upload_dir, allow_video=False, allow_audio=False, enhance=True):
     """Saves an image, doc, voice note, or video attachment. Returns (stored_value, kind)
     or (None, None) if no usable file was given."""
     if not file_storage or file_storage.filename == "":
@@ -7628,7 +7758,8 @@ def _save_attachment(file_storage, upload_dir, allow_video=False, allow_audio=Fa
     if ext in ALLOWED_PHOTO_EXT:
         if not _content_matches(ext, file_storage):
             return None, None
-        file_storage = _enhance_image(file_storage, ext)
+        if enhance:
+            file_storage = _enhance_image(file_storage, ext)
         cloud_url = upload_media(file_storage)
         if cloud_url:
             return cloud_url, "image"
@@ -9023,7 +9154,12 @@ def admin_dashboard():
     if not os.environ.get("SECRET_KEY"):
         warnings.append("SECRET_KEY is not set on the server, so everyone is logged out whenever it restarts.")
     if not supabase_db_configured():
-        warnings.append("Data is stored in a local file. On free Render hosting it can be wiped on redeploy. Set SUPABASE_DB_URL for permanent storage.")
+        if SUPABASE_DB_URL != "REPLACE_ME" and psycopg2 is None:
+            warnings.append("SUPABASE_DB_URL is set, but the database driver (psycopg2-binary) is not installed on the server, so the app is using a temporary local file. Make sure requirements.txt includes psycopg2-binary, then redeploy.")
+        else:
+            warnings.append("SUPABASE_DB_URL is not set, so data is stored in a temporary local file that is wiped on redeploy. Set it in Render (Environment) and redeploy.")
+    if not cloudinary_configured():
+        warnings.append("Cloudinary keys are not set, so uploaded photos are kept on a temporary disk and are wiped on redeploy. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET, then redeploy.")
     stats = {"customers": customers, "artisans": artisans, "pending_jobs": pending_jobs, "eas_jobs": eas_jobs}
     return render_template("admin_dashboard.html", user=user, stats=stats, recent_jobs=[dict(r) for r in recent],
                             warnings=warnings, resets=resets, active_page="admin_dashboard", auto_open_auth=False)
@@ -9190,6 +9326,31 @@ def admin_controls():
     conn.close()
     return render_template("admin_controls.html", user=user, site=get_site_content(),
                             active_page="admin_controls", auto_open_auth=False)
+
+
+@app.route("/admin/site/logo", methods=["POST"])
+def upload_logo():
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db()
+    if request.form.get("remove"):
+        conn.execute("UPDATE site_content SET logo_url='' WHERE id=(SELECT id FROM site_content ORDER BY id LIMIT 1)")
+        conn.commit()
+        conn.close()
+        flash("Logo removed. The default mark is back.", "success")
+        return redirect(url_for("admin_site"))
+    file = request.files.get("logo")
+    stored, kind = _save_attachment(file, LOGO_UPLOAD_DIR, enhance=False) if file and file.filename else (None, None)
+    if not stored or kind != "image":
+        conn.close()
+        flash("Choose a valid logo image (PNG, JPG or WEBP). A PNG with a transparent background works best.", "error")
+        return redirect(url_for("admin_site"))
+    conn.execute("UPDATE site_content SET logo_url=? WHERE id=(SELECT id FROM site_content ORDER BY id LIMIT 1)", (stored,))
+    conn.commit()
+    conn.close()
+    flash("Logo saved. It now shows on the splash screen, menus, and as the site icon (Google can take days to refresh it).", "success")
+    return redirect(url_for("admin_site"))
 
 
 @app.route("/dashboard/upload_photo", methods=["POST"])
@@ -9945,9 +10106,13 @@ def pro_page():
 @app.context_processor
 def _inject_feed_flag():
     try:
-        return {"feed_enabled": bool(get_site_content().get("feed_enabled", 1))}
+        sc = get_site_content()
+        logo = sc.get("logo_url") or ""
+        if logo and not logo.startswith("http"):
+            logo = url_for("static", filename=f"uploads/logo/{logo}")
+        return {"feed_enabled": bool(sc.get("feed_enabled", 1)), "brand_logo": logo}
     except Exception:
-        return {"feed_enabled": True}
+        return {"feed_enabled": True, "brand_logo": ""}
 
 
 @app.route("/feed")
