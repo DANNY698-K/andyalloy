@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, Response, send_from_directory, jsonify, get_flashed_messages
+from flask import g, Flask, render_template, request, redirect, url_for, session, flash, Response, send_from_directory, jsonify, get_flashed_messages
 from markupsafe import escape
 from jinja2 import DictLoader
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -299,24 +299,32 @@ ALLOWED_VIDEO_EXT = {"mp4", "mov", "webm", "m4v"}
 ALLOWED_FILE_EXT = {"pdf", "doc", "docx", "xls", "xlsx", "txt"}
 
 
+VIDEO_INCOMING = "c_limit,w_640,q_auto:low"  # Cloudinary shrinks the video as it arrives, so only the small copy is stored
+
+
 def upload_video_to_cloudinary(file_storage):
     if not cloudinary_configured():
         return None
     try:
-        timestamp = str(int(time.time()))
-        signature = hashlib.sha1(
-            f"timestamp={timestamp}{CLOUDINARY_API_SECRET}".encode("utf-8")
-        ).hexdigest()
-        resp = requests.post(
-            f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD_NAME}/video/upload",
-            data={"api_key": CLOUDINARY_API_KEY, "timestamp": timestamp, "signature": signature},
-            files={"file": (file_storage.filename, file_storage.stream, file_storage.mimetype)},
-            timeout=120,
-        )
-        data = resp.json()
-        url = data.get("secure_url")
-        if not url:
-            print("[ANDY] WARNING: Cloudinary video upload failed, falling back to local disk (lost on Render redeploy):", data.get("error", data))
+        url = None
+        for transform in (VIDEO_INCOMING, None):
+            timestamp = str(int(time.time()))
+            sign_str = f"timestamp={timestamp}" if not transform else f"timestamp={timestamp}&transformation={transform}"
+            signature = hashlib.sha1((sign_str + CLOUDINARY_API_SECRET).encode("utf-8")).hexdigest()
+            form = {"api_key": CLOUDINARY_API_KEY, "timestamp": timestamp, "signature": signature}
+            if transform:
+                form["transformation"] = transform
+            resp = requests.post(
+                f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD_NAME}/video/upload",
+                data=form,
+                files={"file": (file_storage.filename, file_storage.stream, file_storage.mimetype)},
+                timeout=120,
+            )
+            data = resp.json()
+            url = data.get("secure_url")
+            if url:
+                break
+            print("[ANDY] WARNING: Cloudinary video upload failed" + (" with shrinking, retrying without" if transform else ", falling back to local disk (lost on Render redeploy)") + ":", data.get("error", data))
             _rewind(file_storage)
         return url
     except Exception as exc:
@@ -893,7 +901,8 @@ BRAND_NAME = os.environ.get("BRAND_NAME", "Dees Aluminium")
 BRAND_SHORT = os.environ.get("BRAND_SHORT", "DEES")
 BRAND_SERVICE = os.environ.get("BRAND_SERVICE", "Aluminium Service Provider")
 BRAND_MOTTO = os.environ.get("BRAND_MOTTO", "Built to Trust. Built to Beautify.")
-app.jinja_env.globals.update(BRAND_NAME=BRAND_NAME, BRAND_SHORT=BRAND_SHORT, BRAND_SERVICE=BRAND_SERVICE, BRAND_MOTTO=BRAND_MOTTO)
+VIDEOS_ENABLED = os.environ.get("VIDEOS_ENABLED", "0") == "1"
+app.jinja_env.globals.update(VIDEOS_ENABLED=VIDEOS_ENABLED, BRAND_NAME=BRAND_NAME, BRAND_SHORT=BRAND_SHORT, BRAND_SERVICE=BRAND_SERVICE, BRAND_MOTTO=BRAND_MOTTO)
 
 _logo_cache = {}
 
@@ -1060,7 +1069,7 @@ def push_unsubscribe():
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "andy.db")
+DB_PATH = os.environ.get("ANDY_DB_PATH") or os.path.join(BASE_DIR, "andy.db")
 UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "hero")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 WORKS_UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads", "works")
@@ -1342,7 +1351,7 @@ class _PGCursorWrapper:
 
 
 # Tables that have no "id" column (a plain "RETURNING id" on them is an error on Postgres)
-_PG_NO_ID_TABLES = {"identity_checks", "video_purchases", "feed_likes", "app_kv", "paystack_refs", "work_likes", "review_likes", "video_likes", "video_saves", "inbound_emails", "fact_likes"}
+_PG_NO_ID_TABLES = {"identity_checks", "video_purchases", "feed_likes", "app_kv", "paystack_refs", "work_likes", "review_likes", "video_likes", "video_saves", "inbound_emails", "fact_likes", "item_likes", "item_ratings"}
 _pg_has_id = {}
 
 
@@ -1646,6 +1655,10 @@ def init_db():
     _add_column_if_missing(conn, "site_content", "feed_enabled", "INTEGER DEFAULT 1")
     _add_column_if_missing(conn, "site_content", "logo_url", "TEXT DEFAULT ''")
     conn.execute("CREATE TABLE IF NOT EXISTS fact_posts (id {idc}, body TEXT NOT NULL, image TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)".replace("{idc}", "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"))
+    _idc = "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    conn.execute("CREATE TABLE IF NOT EXISTS item_likes (kind TEXT NOT NULL, item_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (kind, item_id, user_id))")
+    conn.execute("CREATE TABLE IF NOT EXISTS item_ratings (kind TEXT NOT NULL, item_id INTEGER NOT NULL, user_id INTEGER NOT NULL, rating INTEGER NOT NULL, PRIMARY KEY (kind, item_id, user_id))")
+    conn.execute(f"CREATE TABLE IF NOT EXISTS item_comments (id {_idc}, kind TEXT NOT NULL, item_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS fact_likes (post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (post_id, user_id))")
     conn.execute("CREATE TABLE IF NOT EXISTS fact_comments (id {idc}, post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)".replace("{idc}", "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"))
     _add_column_if_missing(conn, "site_content", "reels_enabled", "INTEGER DEFAULT 1")
@@ -1791,8 +1804,12 @@ def get_site_content():
     conn = get_db()
     row = conn.execute("SELECT * FROM site_content ORDER BY id LIMIT 1").fetchone()
     conn.close()
-    return dict(row) if row else {"tagline": "", "about_text": "", "maintenance_mode": 0, "signups_enabled": 1,
-                                   "catalog_enabled": 1, "feed_enabled": 1, "reels_enabled": 1, "tipped_videos_enabled": 1, "measure_enabled": 1}
+    sc = dict(row) if row else {"tagline": "", "about_text": "", "maintenance_mode": 0, "signups_enabled": 1,
+                                 "catalog_enabled": 1, "feed_enabled": 1, "reels_enabled": 1, "tipped_videos_enabled": 1, "measure_enabled": 1}
+    if not VIDEOS_ENABLED:  # videos are off for now: Reels and Tipped Videos disappear for everyone
+        sc["reels_enabled"] = 0
+        sc["tipped_videos_enabled"] = 0
+    return sc
 
 
 
@@ -2083,7 +2100,7 @@ TEMPLATES = {
       {% if not user or user.role == 'customer' %}
         <div class="nav-section-label">Browse</div>
         <a href="{{ url_for('services') }}" class="dup-tab {{ 'active' if active_page == 'services' }}"><span class="icon">🪟</span><span>Services</span></a>
-        <a href="{{ url_for('catalog') }}" class="dup-tab {{ 'active' if active_page == 'catalog' }}"><span class="icon">🛒</span><span>Catalog</span></a>
+        {% if catalog_enabled %}<a href="{{ url_for('catalog') }}" class="dup-tab {{ 'active' if active_page == 'catalog' }}"><span class="icon">🛒</span><span>Catalog</span></a>{% endif %}
         <a href="{{ url_for('works') }}" class="{{ 'active' if active_page == 'works' }}"><span class="icon">📸</span><span>Our Work</span></a>
         {% if feed_enabled %}<a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}"><span class="icon">📰</span><span>Aluminium Facts</span></a>{% endif %}
       {% endif %}
@@ -2093,15 +2110,15 @@ TEMPLATES = {
         {% if user.role == 'customer' %}
           <a href="{{ url_for('notifications_page') }}" class="{{ 'active' if active_page == 'notifications' }}"><span class="icon">🔔</span><span>Notifications</span><span class="unread-badge js-unread" {% if not customer_unread_count %}style="display:none"{% endif %}>{{ customer_unread_count }}</span></a>
           <a href="{{ url_for('request_service') }}" class="{{ 'active' if active_page == 'request_service' }}"><span class="icon">🛠️</span><span>Request a Service</span></a>
-          <a href="{{ url_for('measure_tool') }}" class="{{ 'active' if active_page == 'measure' }}"><span class="icon">📐</span><span>Measure a Window</span></a>
-          <a href="{{ url_for('measurement_history') }}" class="{{ 'active' if active_page == 'measure_history' }}"><span class="icon">📏</span><span>Saved Measurements</span></a>
-          <a href="{{ url_for('cart') }}" class="{{ 'active' if active_page == 'cart' }}"><span class="icon">🧺</span><span>My Cart</span></a>
+          {% if measure_enabled %}<a href="{{ url_for('measure_tool') }}" class="{{ 'active' if active_page == 'measure' }}"><span class="icon">📐</span><span>Measure a Window</span></a>{% endif %}
+          {% if measure_enabled %}<a href="{{ url_for('measurement_history') }}" class="{{ 'active' if active_page == 'measure_history' }}"><span class="icon">📏</span><span>Saved Measurements</span></a>{% endif %}
+          {% if catalog_enabled %}<a href="{{ url_for('cart') }}" class="{{ 'active' if active_page == 'cart' }}"><span class="icon">🧺</span><span>My Cart</span></a>{% endif %}
         {% elif user.role == 'artisan' %}
           <a href="{{ url_for('notifications_page') }}" class="{{ 'active' if active_page == 'notifications' }}"><span class="icon">🔔</span><span>Notifications</span><span class="unread-badge js-unread" {% if not customer_unread_count %}style="display:none"{% endif %}>{{ customer_unread_count }}</span></a>
           <a href="{{ url_for('artisan_jobs') }}" class="dup-tab {{ 'active' if active_page == 'artisan_jobs' }}"><span class="icon">📋</span><span>My Assigned Jobs</span></a>
           <a href="{{ url_for('artisan_work') }}" class="dup-tab {{ 'active' if active_page == 'artisan_work' }}"><span class="icon">📸</span><span>My Completed Work</span></a>
-          <a href="{{ url_for('measure_tool') }}" class="{{ 'active' if active_page == 'measure' }}"><span class="icon">📐</span><span>Measure a Window</span></a>
-          <a href="{{ url_for('measurement_history') }}" class="{{ 'active' if active_page == 'measure_history' }}"><span class="icon">📏</span><span>Saved Measurements</span></a>
+          {% if measure_enabled %}<a href="{{ url_for('measure_tool') }}" class="{{ 'active' if active_page == 'measure' }}"><span class="icon">📐</span><span>Measure a Window</span></a>{% endif %}
+          {% if measure_enabled %}<a href="{{ url_for('measurement_history') }}" class="{{ 'active' if active_page == 'measure_history' }}"><span class="icon">📏</span><span>Saved Measurements</span></a>{% endif %}
           <a href="{{ url_for('dashboard') }}" class="{{ 'active' if active_page == 'dashboard' }}"><span class="icon">📊</span><span>Dashboard</span></a>
         {% elif user.role == 'owner' %}
           <a href="{{ url_for('admin_dashboard') }}" class="{{ 'active' if active_page == 'admin_dashboard' }}"><span class="icon">📊</span><span>Admin Overview</span></a>
@@ -2146,7 +2163,7 @@ TEMPLATES = {
         <a href="{{ url_for('home') }}#about">About</a>
         <a href="{{ url_for('works') }}" class="{{ 'active' if active_page == 'works' }}">Our Work</a>
         {% if feed_enabled %}<a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}">Facts</a>{% endif %}
-        <a href="{{ url_for('catalog') }}" class="{{ 'active' if active_page == 'catalog' }}">Catalogue</a>
+        {% if catalog_enabled %}<a href="{{ url_for('catalog') }}" class="{{ 'active' if active_page == 'catalog' }}">Catalogue</a>{% endif %}
         <a href="{{ url_for('home') }}#contact">Contact</a>
       </nav>
       <div class="site-nav-cta">
@@ -2196,7 +2213,7 @@ TEMPLATES = {
           <a href="{{ url_for('home') }}#how-it-works">How it works</a>
           <a href="{{ url_for('home') }}#about">About</a>
           <a href="{{ url_for('works') }}">Our Work</a>
-          <a href="{{ url_for('catalog') }}">Catalogue</a>
+          {% if catalog_enabled %}<a href="{{ url_for('catalog') }}">Catalogue</a>{% endif %}
         </div>
         <div class="footer-col">
           <h4>Account</h4>
@@ -2236,7 +2253,7 @@ TEMPLATES = {
   {% else %}
     <a href="{{ url_for('home') }}" class="{{ 'active' if active_page == 'home' }}"><span>🏠</span>Home</a>
     <a href="{{ url_for('services') }}" class="{{ 'active' if active_page == 'services' }}"><span>🪟</span>Services</a>
-    <a href="{{ url_for('catalog') }}" class="{{ 'active' if active_page == 'catalog' }}"><span>🛒</span>Catalogue</a>
+    {% if catalog_enabled %}<a href="{{ url_for('catalog') }}" class="{{ 'active' if active_page == 'catalog' }}"><span>🛒</span>Catalogue</a>{% endif %}
     {% if user %}
       <button onclick="toggleMenu()"><span>⚙️</span>More</button>
     {% else %}
@@ -2283,12 +2300,73 @@ window.toggleMode = function() {
         if (d.liked) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
       }).catch(function() {}).then(function() { delete b.dataset.busy; });
   });
+  // Shrink big phone photos in the browser before they upload (a 6 MB photo becomes ~500 KB), so uploads
+  // finish quickly even on slow mobile data and never hit the server's time limit.
+  (function() {
+    var MAXSIDE = 1280, MINBYTES = 200000;
+    function shrink(file) {
+      return new Promise(function(res) {
+        if (!/^image[/](jpeg|png|webp)$/.test(file.type) || file.size < MINBYTES) { res(file); return; }
+        var img = new Image(), url = URL.createObjectURL(file);
+        img.onload = function() {
+          URL.revokeObjectURL(url);
+          var sc = Math.min(1, MAXSIDE / Math.max(img.width, img.height));
+          var c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          var png = file.type === 'image/png';
+          c.toBlob(function(b) {
+            if (!b || b.size >= file.size) { res(file); return; }
+            res(new File([b], file.name.replace(/[.][A-Za-z0-9]+$/, png ? '.png' : '.jpg'), { type: b.type, lastModified: Date.now() }));
+          }, png ? 'image/png' : 'image/jpeg', 0.7);
+        };
+        img.onerror = function() { URL.revokeObjectURL(url); res(file); };
+        img.src = url;
+      });
+    }
+    document.addEventListener('submit', function(e) {
+      var f = e.target;
+      if (e.defaultPrevented || !f || f.tagName !== 'FORM' || f.dataset.shrunk) return;
+      var inputs = [].filter.call(f.querySelectorAll('input[type=file]'), function(i) {
+        if (i.name === 'logo') return false;
+        return i.files && [].some.call(i.files, function(x) { return /^image[/]/.test(x.type) && x.size >= MINBYTES; });
+      });
+      if (!inputs.length) return;
+      e.preventDefault();
+      var btn = f.querySelector('button[type=submit]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Uploading… please wait'; }
+      var done = function() { f.dataset.shrunk = '1'; f.submit(); };
+      Promise.all(inputs.map(function(inp) {
+        return Promise.all([].map.call(inp.files, shrink)).then(function(files) {
+          try { var dt = new DataTransfer(); files.forEach(function(x) { dt.items.add(x); }); inp.files = dt.files; } catch (err) {}
+        });
+      })).then(done, done);
+    });
+  })();
   document.addEventListener('change', function(e) {
     var inp = e.target;
     if (!inp.matches || !inp.matches('input[type=file][data-maxmb]')) return;
     var max = parseFloat(inp.dataset.maxmb) * 1024 * 1024, bad = [];
     [].forEach.call(inp.files, function(f) { if (f.size > max) bad.push(f.name); });
     if (bad.length) { alert('These files are too big (limit ' + inp.dataset.maxmb + ' MB): ' + bad.join(', ') + '. Trim the video or lower its quality and try again.'); inp.value = ''; }
+  });
+  // Tell the person straight away how big each chosen file is and what will happen to it.
+  document.addEventListener('change', function(e) {
+    var inp = e.target;
+    if (!inp.matches || !inp.matches('input[type=file]') || inp.hidden || inp.style.display === 'none') return;
+    var note = inp.nextElementSibling && inp.nextElementSibling.classList && inp.nextElementSibling.classList.contains('size-note') ? inp.nextElementSibling : null;
+    if (!note) { note = document.createElement('div'); note.className = 'size-note'; note.style.cssText = 'font-size:12px;margin:4px 0;opacity:.85;'; inp.parentNode.insertBefore(note, inp.nextSibling); }
+    var lines = [], warn = false;
+    [].forEach.call(inp.files, function(f) {
+      var mb = f.size / 1048576, size = mb >= 1 ? mb.toFixed(1) + ' MB' : Math.round(f.size / 1024) + ' KB';
+      if (/^video[/]/.test(f.type) || /[.](mp4|mov|webm|m4v)$/i.test(f.name)) {
+        if (mb > 40) { lines.push('⚠ ' + f.name + ' is ' + size + ' — too big (limit 40 MB). Trim it or record at lower quality.'); warn = true; }
+        else lines.push('🎬 ' + f.name + ' (' + size + ') — will be shrunk automatically.');
+      } else if (/^image[/]/.test(f.type)) {
+        lines.push('🖼 ' + f.name + ' (' + size + ')' + (f.size > 200000 ? ' — will be shrunk automatically.' : ' — small, good.'));
+      }
+    });
+    note.textContent = lines.join('  ·  ');
+    note.style.color = warn ? '#EF4444' : '';
   });
 })();
 </script>
@@ -2713,6 +2791,7 @@ window.startAndyTour = function() {
       btn.disabled = false;
       if (p === 'denied') { showDenied(); return; }
       setError('Please tap Allow when your browser asks.');
+      allowSkip();
     }).catch(function() {
       btn.disabled = false;
       setError('We could not turn notifications on for this device. Please try again.');
@@ -2904,7 +2983,7 @@ MORE_TEMPLATES_1 = {
     <h2 class="lp-title">What Andy offers</h2>
     <p class="lp-lead">{% if site.what_offers %}{{ site.what_offers }}{% else %}Aluminum (alloy) windows, doors, partitions, curtain walls and maintenance, made and fitted by our own artisans.{% endif %}</p>
   </div>
-  {% set req_href = url_for('request_service') if (user and user.role == 'customer') else ('#' if not user else url_for('catalog')) %}
+  {% set req_href = url_for('request_service') if (user and user.role == 'customer') else ('#' if (not user or not catalog_enabled) else url_for('catalog')) %}
   <div class="carousel carousel-cards" data-carousel role="region" aria-roledescription="carousel" aria-label="Andy services">
     <div class="carousel-track" tabindex="0">
       <a class="svc-card" href="{{ url_for("services") }}#windows">
@@ -2979,7 +3058,7 @@ MORE_TEMPLATES_1 = {
   </div>
   <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('services') }}">Explore all services →</a></div>
 
-  {% if featured %}
+  {% if featured and catalog_enabled %}
   <div class="lp-subhead reveal"><h3>From the catalogue</h3><a href="{{ url_for('catalog') }}">View all →</a></div>
   <div class="carousel carousel-mini" data-carousel role="region" aria-roledescription="carousel" aria-label="Featured products">
     <div class="carousel-track" tabindex="0">
@@ -3860,7 +3939,7 @@ function filterChats() {
   <form method="POST" action="{{ url_for('upload_clip') }}" enctype="multipart/form-data" class="auth-form" style="max-width:340px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="text" name="title" placeholder="e.g. 'How to fix a stuck lock'" required>
     <textarea name="description" placeholder="Short description (optional)" rows="2"></textarea>
-    <input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">
+    {% if VIDEOS_ENABLED %}<input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">{% endif %}
     <button class="btn btn-purple" type="submit">Upload</button>
   </form>
 </div>
@@ -3872,7 +3951,7 @@ function filterChats() {
     <input type="text" name="title" placeholder="Video title" required>
     <textarea name="description" placeholder="Short description (optional)" rows="2"></textarea>
     <input type="number" name="price" placeholder="Price in CONNECT" required>
-    <input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">
+    {% if VIDEOS_ENABLED %}<input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">{% endif %}
     <button class="btn btn-gold" type="submit">Upload paid clip</button>
   </form>
 </div>
@@ -4053,7 +4132,7 @@ function filterChats() {
   <form method="POST" action="{{ url_for('upload_clip') }}" enctype="multipart/form-data" class="auth-form" style="max-width:340px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="text" name="title" placeholder="e.g. 'How I fix a leaking pipe'" required>
     <textarea name="description" placeholder="Short description (optional)" rows="2"></textarea>
-    <input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">
+    {% if VIDEOS_ENABLED %}<input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">{% endif %}
     <button class="btn btn-purple" type="submit">Upload</button>
   </form>
 </div>
@@ -4065,7 +4144,7 @@ function filterChats() {
     <input type="text" name="title" placeholder="Video title" required>
     <textarea name="description" placeholder="Short description (optional)" rows="2"></textarea>
     <input type="number" name="price" placeholder="Price in CONNECT" required>
-    <input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">
+    {% if VIDEOS_ENABLED %}<input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">{% endif %}
     <button class="btn btn-gold" type="submit">Upload paid clip</button>
   </form>
 </div>
@@ -4102,7 +4181,52 @@ function filterChats() {
 
 MORE_TEMPLATES_3 = {
 
+"_social.html": '''{% macro social_block(kind, item_id, s, user, ask_label) %}
+<div class="soc" id="{{ kind }}-{{ item_id }}">
+  <div class="soc-row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px;">
+    <button type="button" class="like-btn {{ 'liked' if s.liked }}" data-url="{{ url_for('social_like', kind=kind, item_id=item_id) }}" aria-label="Like"><span class="like-icon">{{ '♥' if s.liked else '♡' }}</span> <span class="like-count">{{ s.likes }}</span></button>
+    <button type="button" class="rev-toggle" style="flex:1;min-width:0;" onclick="var p=this.parentNode.nextElementSibling;p.hidden=!p.hidden;">
+      {% if s.rating_count %}<span class="rev-stars">{{ '★' * (s.avg|round|int) }}{{ '☆' * (5 - (s.avg|round|int)) }}</span> <b>{{ '%.1f'|format(s.avg) }}</b> ({{ s.rating_count }}){% else %}<span class="rev-stars">☆☆☆☆☆</span> No ratings yet{% endif %}
+      · 💬 {{ s.comments|length }} <span class="rev-cta">Rate or ask</span>
+    </button>
+  </div>
+  <div class="rev-panel" hidden>
+    {% if user %}
+    <form method="POST" action="{{ url_for('social_rate', kind=kind, item_id=item_id) }}" class="rev-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="rev-form-title">{{ 'Update your rating' if s.my_rating else 'Rate this' }}</div>
+      <div class="stars-input">
+        {% for n in [5, 4, 3, 2, 1] %}<input type="radio" id="{{ kind }}{{ item_id }}-s{{ n }}" name="rating" value="{{ n }}" {{ 'checked' if s.my_rating == n }} required><label for="{{ kind }}{{ item_id }}-s{{ n }}" title="{{ n }} star{{ '' if n == 1 else 's' }}">★</label>{% endfor %}
+      </div>
+      <button class="btn btn-purple" type="submit" style="margin-top:6px;">Save rating</button>
+    </form>
+    {% endif %}
+    {% for c in s.comments %}
+      <div class="rev-item" style="margin:8px 0;">
+        <div class="rev-head"><b>{{ c.name }}</b>{% if c.role == 'owner' %} <span style="background:#16A34A;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;">{{ BRAND_NAME }}</span>{% endif %}
+          <span style="color:var(--text-muted);font-size:12px;"> · {{ c.created_at }}</span>
+          {% if user and (user.role == 'owner' or user.id == c.user_id) %}
+          <form method="POST" action="{{ url_for('social_comment_delete', comment_id=c.id) }}" style="display:inline;" onsubmit="return confirm('Delete this comment?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:0;color:var(--text-muted);cursor:pointer;font-size:12px;">delete</button></form>
+          {% endif %}
+        </div>
+        <div class="rev-text" style="white-space:pre-wrap;">{{ c.body }}</div>
+      </div>
+    {% endfor %}
+    {% if not s.comments %}<div class="rev-empty">No questions yet. Be the first to ask.</div>{% endif %}
+    {% if user %}
+    <form method="POST" action="{{ url_for('social_comment', kind=kind, item_id=item_id) }}" style="display:flex;gap:8px;margin-top:8px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="text" name="body" maxlength="500" placeholder="{{ ask_label }}" required style="flex:1;">
+      <button class="btn btn-purple" type="submit">Send</button>
+    </form>
+    {% else %}
+    <button class="btn btn-purple" type="button" onclick="document.getElementById('authModal').classList.add('open')">Log in or sign up to rate or ask</button>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
+''',
+
 "catalog.html": '''{% extends "base.html" %}
+{% from "_social.html" import social_block with context %}
 {% block content %}
 
 <div class="cat-head">
@@ -4146,6 +4270,7 @@ MORE_TEMPLATES_3 = {
             {% for c in p.colour_options %}<span class="finish"><i style="background:{{ c.hex }};"></i>{{ c.name }}{% if c.price %} <b>₦{{ "{:,}".format(c.price) }}</b>{% endif %}</span>{% endfor %}
           </div>
         {% endif %}
+        {{ social_block('product', p.id, social[p.id], user, 'Ask about this product…') }}
         {% if user and user.role == 'customer' %}<a class="btn btn-purple pform-login" style="text-align:center;" href="{{ url_for('quote_request', product_id=p.id) }}">Choose and request</a>
         {% elif not user %}<button class="btn btn-purple pform-login" type="button" onclick="document.getElementById('authModal').classList.add('open')">Log in to request</button>{% endif %}
       </div>
@@ -4240,8 +4365,8 @@ MORE_TEMPLATES_3 = {
     <label style="font-size:12px;color:var(--text-muted);">Photo</label>
     <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp">
     <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white, sharpened)</label>
-    <label style="font-size:12px;color:var(--text-muted);">Demo video (optional)</label>
-    <input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">
+    {% if VIDEOS_ENABLED %}<label style="font-size:12px;color:var(--text-muted);">Demo video (optional)</label>{% endif %}
+    {% if VIDEOS_ENABLED %}<input type="file" name="video" accept=".mp4,.mov,.webm,.m4v">{% endif %}
     <button class="btn btn-purple" type="submit">Add product</button>
   </form>
 </div>
@@ -4343,7 +4468,7 @@ MORE_TEMPLATES_3 = {
     <input type="text" name="title" placeholder="Project title (e.g. 3-panel sliding window, Lekki)" required maxlength="120">
     <select name="category"><option value="">Category (optional)</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
     <textarea name="description" placeholder="What was the job? Size, materials, result" rows="3"></textarea>
-    <input type="file" name="photos" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v" multiple required data-maxmb="95">
+    <input type="file" name="photos" accept="{{ '.jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v' if VIDEOS_ENABLED else '.jpg,.jpeg,.png,.webp' }}" multiple required data-maxmb="95">
     <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on photos</label>
     <p class="media-hint">Photos and videos. Videos keep their sound. Under 95 MB each.</p>
     <button class="btn btn-purple" type="submit">Publish to Our Work</button>
@@ -4395,7 +4520,7 @@ MORE_TEMPLATES_3 = {
     <input type="text" name="title" placeholder="What did you make? (e.g. Sliding window, 150 x 120 cm)" required maxlength="120">
     <select name="category"><option value="">Category (optional)</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
     <textarea name="description" placeholder="Materials, size, anything worth noting" rows="3"></textarea>
-    <input type="file" name="photos" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v" multiple required data-maxmb="95">
+    <input type="file" name="photos" accept="{{ '.jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v' if VIDEOS_ENABLED else '.jpg,.jpeg,.png,.webp' }}" multiple required data-maxmb="95">
     <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on photos</label>
     <p style="font-size:12px;color:var(--text-muted);">Up to 8 photos or videos (videos keep their sound, under 95 MB each). Do not show client names or phone numbers.</p>
     <button class="btn btn-purple" type="submit">Send to Andy for review</button>
@@ -5059,7 +5184,7 @@ MORE_TEMPLATES_3 = {
       </dl>
       <div class="svcp-actions">
         {{ rq_link(sv.job_cat, 'Request ' ~ (sv.name|lower), 'btn btn-purple') }}
-        {% if sv['items']|selectattr('price', 'gt', 0)|list %}<a class="btn btn-outline" href="{{ url_for('catalog', cat=sv.cat) }}">Order from catalogue</a>{% endif %}
+        {% if catalog_enabled and sv['items']|selectattr('price', 'gt', 0)|list %}<a class="btn btn-outline" href="{{ url_for('catalog', cat=sv.cat) }}">Order from catalogue</a>{% endif %}
         {% if user and user.role == 'owner' %}<a class="btn btn-outline" href="{{ url_for('services', add=sv.cat) }}#add">＋ Add photos</a>{% endif %}
       </div>
     </div>
@@ -5440,6 +5565,7 @@ function shareReel(title, url) {
 ''',
 
 "tipped_videos.html": '''{% extends "base.html" %}
+{% from "_social.html" import social_block with context %}
 {% block content %}
 
 <div class="section-title">⭐ Tipped Videos</div>
@@ -5454,6 +5580,7 @@ function shareReel(title, url) {
         <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">by {{ v.artisan_name }}</div>
         {% if v.description %}<div style="font-size:12px;color:var(--navy);margin-bottom:6px;">{{ v.description }}</div>{% endif %}
         <div class="coming-soon-badge">⏳ Coming Soon — {{ v.price }} CONNECT</div>
+        {{ social_block('tipped', v.id, social[v.id], user, 'Ask about this video…') }}
       </div>
     </div>
   {% endfor %}
@@ -6063,7 +6190,7 @@ function checkActual() {
       <input type="text" name="title" placeholder="Project title" required>
       <select name="category"><option value="">Category (optional)</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
       <textarea name="description" placeholder="What was the job?" rows="2"></textarea>
-      <input type="file" name="photos" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v" multiple data-maxmb="95">
+      <input type="file" name="photos" accept="{{ '.jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v' if VIDEOS_ENABLED else '.jpg,.jpeg,.png,.webp' }}" multiple data-maxmb="95">
       <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on photos</label>
       <p class="media-hint">Photos and videos. Videos keep their sound. Under 95 MB each, MP4 works best.</p>
       <button class="btn btn-purple" type="submit">Post this work</button>
@@ -7689,7 +7816,11 @@ try:
 except Exception:  # Pillow missing: uploads still work, just without enhancement
     Image = None
 
-MAX_IMAGE_SIDE = 2000
+MAX_IMAGE_SIDE = 1280        # plenty sharp on a phone; keeps files small so Cloudinary credits last
+TARGET_IMAGE_BYTES = 250 * 1024
+MAX_VIDEO_MB = 40
+# Videos are switched off for now (photos only). Set the environment variable VIDEOS_ENABLED=1 to bring them back.
+VIDEOS_ENABLED = os.environ.get("VIDEOS_ENABLED", "0") == "1"
 
 
 def _fix_lighting(img):
@@ -7730,7 +7861,11 @@ def _enhance_image(file_storage, ext):
             img = ImageOps.autocontrast(img, cutoff=0.5)
             img = _fix_lighting(img)
             img = ImageEnhance.Sharpness(img).enhance(1.25)
-            img.save(out, "JPEG", quality=88, optimize=True)
+            for q in (78, 70, 62, 54, 46):
+                out = io.BytesIO()
+                img.save(out, "JPEG", quality=q, optimize=True)
+                if out.tell() <= TARGET_IMAGE_BYTES:
+                    break
             name, mime = "photo.jpg", "image/jpeg"
         return _FakeFileStorage(out.getvalue(), name, mime)
     except Exception as exc:
@@ -7747,6 +7882,43 @@ def clean_product_image(url):
             "/image/upload/",
             "/image/upload/e_background_removal/e_improve/e_sharpen:60/c_pad,w_1200,h_1200,b_white/f_jpg,q_auto/", 1)
     return url
+
+
+def _compress_video(file_storage, ext):
+    """Shrinks a video to 640px wide with ffmpeg when the server has it (it is skipped silently when it
+    does not; Cloudinary then shrinks it on arrival). Returns a replacement upload or the original."""
+    import shutil, subprocess, tempfile
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        return file_storage
+    try:
+        file_storage.stream.seek(0)
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = os.path.join(tmp, "in." + ext), os.path.join(tmp, "out.mp4")
+            with open(src, "wb") as f:
+                shutil.copyfileobj(file_storage.stream, f)
+            subprocess.run([ff, "-y", "-i", src, "-vf", "scale='min(640,iw)':-2", "-r", "24", "-c:v", "libx264", "-preset", "veryfast",
+                            "-crf", "30", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", "-t", "120", dst],
+                           check=True, timeout=240, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            data = open(dst, "rb").read()
+            orig = os.path.getsize(src)
+        if data and len(data) < orig:
+            return _FakeFileStorage(data, "video.mp4", "video/mp4")
+    except Exception as exc:
+        print("[ANDY] Video compress skipped:", exc)
+    _rewind(file_storage)
+    return file_storage
+
+
+@app.after_request
+def _flash_upload_error(resp):
+    msg = g.get("upload_error") if g else None
+    if msg:
+        try:
+            flash(msg, "error")
+        except Exception:
+            pass
+    return resp
 
 
 def _save_attachment(file_storage, upload_dir, allow_video=False, allow_audio=False, enhance=True):
@@ -7783,7 +7955,26 @@ def _save_attachment(file_storage, upload_dir, allow_video=False, allow_audio=Fa
         safe_name = f"{int(time.time()*1000)}_{secure_filename(file_storage.filename)}"
         file_storage.save(os.path.join(upload_dir, safe_name))
         return safe_name, "audio"
+    if ext in ALLOWED_VIDEO_EXT and not VIDEOS_ENABLED:
+        try:
+            g.upload_error = "Videos are switched off for now. Please upload photos only."
+        except Exception:
+            pass
+        return None, None
     if allow_video and ext in ALLOWED_VIDEO_EXT:
+        file_storage = _compress_video(file_storage, ext)
+        try:
+            file_storage.stream.seek(0, 2)
+            vsize = file_storage.stream.tell()
+            file_storage.stream.seek(0)
+        except Exception:
+            vsize = 0
+        if vsize > MAX_VIDEO_MB * 1024 * 1024:
+            try:
+                g.upload_error = f"That video is {vsize // (1024*1024)} MB, over the {MAX_VIDEO_MB} MB limit. Please trim it or record it at a lower quality."
+            except Exception:
+                pass
+            return None, None
         cloud_url = upload_video_media(file_storage)
         if cloud_url:
             return cloud_url, "video"
@@ -8331,9 +8522,10 @@ def services_add():
         price = max(0, int(request.form.get("price") or 0))
     except ValueError:
         price = 0
-    if category not in PRODUCT_CATEGORIES or not name:
-        flash("Choose a category and give the photo a short name.", "error")
+    if category not in PRODUCT_CATEGORIES:
+        flash("Choose a category for the photos.", "error")
         return redirect(back)
+    name = name or f"{category} design"
     colour = _clean_finish(request.form.get("colour", ""))
     style = _clean_short(request.form.get("style", ""))
     size = _clean_short(request.form.get("size", ""))
@@ -9517,10 +9709,142 @@ def catalog():
     else:
         rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     counts = {r["category"]: r["c"] for r in conn.execute("SELECT category, COUNT(*) AS c FROM products GROUP BY category").fetchall()}
-    conn.close()
     products = [_product_dict(r) for r in rows]
-    return render_template("catalog.html", user=user, products=products, categories=PRODUCT_CATEGORIES, counts=counts,
+    social = _social_data(conn, "product", [p["id"] for p in products], user)
+    conn.close()
+    return render_template("catalog.html", user=user, social=social, products=products, categories=PRODUCT_CATEGORIES, counts=counts,
                             total_products=sum(counts.values()), active_cat=active_cat, active_page="catalog", auto_open_auth=False)
+
+
+# ---------------------------------------------------------------------------
+# SOCIAL — likes, star ratings and comments / "ask about this" for catalogue products and tipped videos.
+# ---------------------------------------------------------------------------
+SOCIAL_KINDS = {"product": ("products", "catalog_enabled"), "tipped": ("videos", "tipped_videos_enabled")}
+
+
+def _social_data(conn, kind, ids, user):
+    data = {}
+    for i in ids:
+        likes = conn.execute("SELECT COUNT(*) AS c FROM item_likes WHERE kind=? AND item_id=?", (kind, i)).fetchone()["c"]
+        liked = bool(user and conn.execute("SELECT 1 FROM item_likes WHERE kind=? AND item_id=? AND user_id=?", (kind, i, user["id"])).fetchone())
+        agg = conn.execute("SELECT AVG(rating) AS a, COUNT(*) AS c FROM item_ratings WHERE kind=? AND item_id=?", (kind, i)).fetchone()
+        mine = conn.execute("SELECT rating FROM item_ratings WHERE kind=? AND item_id=? AND user_id=?", (kind, i, user["id"])).fetchone() if user else None
+        comments = [dict(c) for c in conn.execute(
+            "SELECT item_comments.*, users.name AS name, users.role AS role FROM item_comments JOIN users ON users.id = item_comments.user_id "
+            "WHERE kind=? AND item_id=? ORDER BY item_comments.id", (kind, i)).fetchall()]
+        for c in comments:
+            c["created_at"] = str(c.get("created_at") or "")[:16]
+        data[i] = {"likes": likes, "liked": liked, "avg": float(agg["a"] or 0), "rating_count": agg["c"],
+                   "my_rating": mine["rating"] if mine else 0, "comments": comments}
+    return data
+
+
+def _social_item(kind):
+    """Returns (item_row, error_response). Makes sure the item exists and its feature is switched on."""
+    if kind not in SOCIAL_KINDS:
+        return None, (jsonify({"error": "missing"}), 404)
+    table, flag = SOCIAL_KINDS[kind]
+    if not get_site_content().get(flag, 1):
+        return None, (jsonify({"error": "off"}), 403)
+    return table, None
+
+
+def _social_back(kind, item_id):
+    default = url_for("catalog") if kind == "product" else url_for("tipped_videos")
+    return redirect(_same_site_referrer(default).split("#")[0] + f"#{kind}-{item_id}")
+
+
+@app.route("/social/<kind>/<int:item_id>/like", methods=["POST"])
+def social_like(kind, item_id):
+    user = current_user()
+    if not user:
+        return jsonify({"error": "auth"}), 401
+    table, err = _social_item(kind)
+    if err:
+        return err
+    conn = get_db()
+    if not conn.execute(f"SELECT 1 FROM {table} WHERE id=?", (item_id,)).fetchone():
+        conn.close()
+        return jsonify({"error": "missing"}), 404
+    exists = conn.execute("SELECT 1 FROM item_likes WHERE kind=? AND item_id=? AND user_id=?", (kind, item_id, user["id"])).fetchone()
+    if exists:
+        conn.execute("DELETE FROM item_likes WHERE kind=? AND item_id=? AND user_id=?", (kind, item_id, user["id"]))
+    else:
+        conn.execute("INSERT INTO item_likes (kind, item_id, user_id) VALUES (?, ?, ?)", (kind, item_id, user["id"]))
+    conn.commit()
+    count = conn.execute("SELECT COUNT(*) AS c FROM item_likes WHERE kind=? AND item_id=?", (kind, item_id)).fetchone()["c"]
+    conn.close()
+    return jsonify({"liked": not exists, "count": count})
+
+
+@app.route("/social/<kind>/<int:item_id>/rate", methods=["POST"])
+def social_rate(kind, item_id):
+    user = require_login()
+    if not user:
+        return redirect(url_for("home") + "#login")
+    table, err = _social_item(kind)
+    if err:
+        return redirect(url_for("home"))
+    try:
+        rating = max(1, min(5, int(request.form.get("rating", 0))))
+    except ValueError:
+        return _social_back(kind, item_id)
+    conn = get_db()
+    if conn.execute(f"SELECT 1 FROM {table} WHERE id=?", (item_id,)).fetchone():
+        conn.execute("DELETE FROM item_ratings WHERE kind=? AND item_id=? AND user_id=?", (kind, item_id, user["id"]))
+        conn.execute("INSERT INTO item_ratings (kind, item_id, user_id, rating) VALUES (?, ?, ?, ?)", (kind, item_id, user["id"], rating))
+        conn.commit()
+    conn.close()
+    flash("Thanks for your rating!", "success")
+    return _social_back(kind, item_id)
+
+
+@app.route("/social/<kind>/<int:item_id>/comment", methods=["POST"])
+def social_comment(kind, item_id):
+    user = require_login()
+    if not user:
+        return redirect(url_for("home") + "#login")
+    table, err = _social_item(kind)
+    if err:
+        return redirect(url_for("home"))
+    body = " ".join((request.form.get("body") or "").split())[:500]
+    if not body:
+        return _social_back(kind, item_id)
+    if _login_rate_limited(f"socc:{user['id']}", 12):
+        flash("You're commenting very fast. Please wait a few minutes.", "error")
+        return _social_back(kind, item_id)
+    _record_login_attempt(f"socc:{user['id']}")
+    conn = get_db()
+    item = conn.execute(f"SELECT * FROM {table} WHERE id=?", (item_id,)).fetchone()
+    if not item:
+        conn.close()
+        return _social_back(kind, item_id)
+    conn.execute("INSERT INTO item_comments (kind, item_id, user_id, body) VALUES (?, ?, ?, ?)", (kind, item_id, user["id"], body))
+    owners = [r["id"] for r in conn.execute("SELECT id FROM users WHERE role='owner'").fetchall()]
+    conn.commit()
+    conn.close()
+    if user["role"] != "owner":
+        label = item["name"] if kind == "product" else item["title"]
+        send_push_to_users(owners, {"title": "New question / comment", "body": f"{user['name']} on {label}: {body[:90]}",
+                                    "url": url_for("catalog" if kind == "product" else "tipped_videos"), "tag": f"soc-{kind}-{item_id}"})
+        send_email_async(NOTIFY_EMAIL, f"New comment on {label}", f"{user['name']} wrote on “{label}”:\n\n{body}\n\nReply here: {url_for('catalog' if kind == 'product' else 'tipped_videos', _external=True)}#{kind}-{item_id}\n")
+    return _social_back(kind, item_id)
+
+
+@app.route("/social/comment/<int:comment_id>/delete", methods=["POST"])
+def social_comment_delete(comment_id):
+    user = require_login()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db()
+    row = conn.execute("SELECT * FROM item_comments WHERE id=?", (comment_id,)).fetchone()
+    if row and (is_owner(user) or row["user_id"] == user["id"]):
+        conn.execute("DELETE FROM item_comments WHERE id=?", (comment_id,))
+        conn.commit()
+    conn.close()
+    if row:
+        return _social_back(row["kind"], row["item_id"])
+    return redirect(url_for("home"))
 
 
 @app.route("/dashboard/update_product/<int:product_id>", methods=["POST"])
@@ -9978,8 +10302,9 @@ def tipped_videos():
         v = dict(r)
         v["artisan_name"] = v["artisan_name"] or "Andy Team"
         vlist.append(v)
+    social = _social_data(conn, "tipped", [v["id"] for v in vlist], user)
     conn.close()
-    return render_template("tipped_videos.html", user=user, videos=vlist, active_page="tipped_videos", auto_open_auth=False)
+    return render_template("tipped_videos.html", user=user, social=social, videos=vlist, active_page="tipped_videos", auto_open_auth=False)
 
 
 @app.route("/notifications")
@@ -10110,9 +10435,11 @@ def _inject_feed_flag():
         logo = sc.get("logo_url") or ""
         if logo and not logo.startswith("http"):
             logo = url_for("static", filename=f"uploads/logo/{logo}")
-        return {"feed_enabled": bool(sc.get("feed_enabled", 1)), "brand_logo": logo}
+        return {"feed_enabled": bool(sc.get("feed_enabled", 1)), "brand_logo": logo,
+                "measure_enabled": bool(sc.get("measure_enabled", 1)), "catalog_enabled": bool(sc.get("catalog_enabled", 1)),
+                "reels_enabled": bool(sc.get("reels_enabled", 1)), "tipped_enabled": bool(sc.get("tipped_videos_enabled", 1))}
     except Exception:
-        return {"feed_enabled": True, "brand_logo": ""}
+        return {"feed_enabled": True, "brand_logo": "", "measure_enabled": True, "catalog_enabled": True, "reels_enabled": True, "tipped_enabled": True}
 
 
 @app.route("/feed")
@@ -10278,7 +10605,7 @@ def works():
                             active_page="works", auto_open_auth=False)
 
 
-MEDIA_ACCEPT = ".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v"
+MEDIA_ACCEPT = ".jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v" if VIDEOS_ENABLED else ".jpg,.jpeg,.png,.webp"
 
 
 def _save_work_media(conn, work_id, files, limit=8):
