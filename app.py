@@ -231,6 +231,18 @@ def supabase_db_configured():
     return SUPABASE_DB_URL != "REPLACE_ME" and psycopg2 is not None
 
 
+def database_status():
+    """Plain-words reason the app is (or is not) using Supabase. Shown in /admin/storage-check and the Render logs."""
+    if SUPABASE_DB_URL == "REPLACE_ME":
+        return "NOT CONNECTED: the SUPABASE_DB_URL (or DATABASE_URL) environment variable is missing or empty on Render, so chats and orders are kept in a temporary file and vanish on every redeploy."
+    if psycopg2 is None:
+        return "NOT CONNECTED: the psycopg2-binary package is not installed on Render, so the app silently uses a temporary file. Make sure requirements.txt contains psycopg2-binary and redeploy."
+    return "Supabase/Postgres (permanent)"
+
+
+print("[ANDY] Database:", "Supabase/Postgres (permanent)" if (SUPABASE_DB_URL != "REPLACE_ME" and psycopg2 is not None) else ("TEMPORARY FILE — " + ("SUPABASE_DB_URL not set" if SUPABASE_DB_URL == "REPLACE_ME" else "psycopg2 missing")))
+
+
 def upload_media(file_storage):
     """Tries Cloudinary for any image. Returns a URL, or None if not
     configured/working (the caller then falls back to local disk)."""
@@ -539,7 +551,7 @@ def admin_storage_check():
     user = require_owner()
     if not user:
         return redirect(url_for("home"))
-    lines = [f"Database: {'Supabase/Postgres (permanent)' if supabase_db_configured() else 'LOCAL FILE (temporary, wiped on redeploy)'}",
+    lines = [f"Database: {database_status()}",
              f"Cloudinary keys found: {'YES' if cloudinary_configured() else 'NO (uploads go to the temporary disk)'}",
              f"Cloud name: {CLOUDINARY_CLOUD_NAME if cloudinary_configured() else '-'}"]
     if cloudinary_configured():
@@ -1426,19 +1438,29 @@ def email_key(email):
     return f"{local}@{domain}"
 
 
+_COL_CACHE = {}
+
+
 def _add_column_if_missing(conn, table, column, coldef):
-    if supabase_db_configured():
-        rows = conn.execute(
-            "SELECT column_name FROM information_schema.columns WHERE table_name = ?", (table,)
-        ).fetchall()
-        cols = [r["column_name"] for r in rows]
-    else:
-        cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+    # One lookup per table (not per column): over a remote Supabase connection every query costs ~0.1-0.3 s,
+    # and dozens of them made the site take too long to start.
+    cols = _COL_CACHE.get(table)
+    if cols is None:
+        if supabase_db_configured():
+            rows = conn.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = ? AND table_schema = current_schema()", (table,)
+            ).fetchall()
+            cols = [r["column_name"] for r in rows]
+        else:
+            cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        _COL_CACHE[table] = cols
     if column not in cols:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {coldef}")
+        cols.append(column)
 
 
 def init_db():
+    _COL_CACHE.clear()
     conn = get_db()
     id_column = "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"
     conn.executescript(f"""
@@ -2038,7 +2060,8 @@ TEMPLATES = {
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <script>document.documentElement.classList.add('js');try{if(sessionStorage.getItem('andySplashSeen'))document.documentElement.classList.add('no-splash')}catch(e){}</script>
 </head>
@@ -7446,6 +7469,9 @@ html.no-splash #splash { display: none; }
   transition: opacity .7s ease, visibility .7s ease, transform .7s ease;
 }
 #splash.hide { opacity: 0; visibility: hidden; transform: scale(1.06); }
+/* Safety net: even if the page's JavaScript fails or is slow, the splash always disappears after 7 seconds. */
+#splash { animation: splashAway .1s linear 7s forwards; }
+@keyframes splashAway { to { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-120%); z-index: -1; } }
 .splash-glow {
   position: absolute; width: 70vmin; height: 70vmin; border-radius: 50%;
   background: radial-gradient(circle, var(--accent) 0%, transparent 68%);
