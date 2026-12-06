@@ -143,7 +143,7 @@ def check_csrf():
 
 
 _SITE_CONTROL_EXEMPT_ENDPOINTS = {
-    "icon_png", "favicon_ico", "og_image", "web_manifest", "robots_txt", "sitemap_xml",
+    "healthz", "icon_png", "favicon_ico", "og_image", "web_manifest", "robots_txt", "sitemap_xml",
     "login", "logout", "login_google", "google_callback", "static", "style_css",
     "admin_site", "admin_controls", "admin_dashboard", "admin_artisans", "add_artisan",
     "toggle_artisan", "admin_jobs", "admin_chats", "job_thread", "post_job_message",
@@ -1023,6 +1023,13 @@ def sitemap_xml():
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
            + "".join(f"  <url><loc>{base}{pg}</loc></url>\n" for pg in pages) + "</urlset>\n")
     return Response(xml, mimetype="application/xml")
+
+
+@app.route("/healthz")
+def healthz():
+    """Tiny page that never touches the database. Point Render's Health Check Path here so a slow Supabase
+    connection can not make Render think the site is down."""
+    return Response("ok", mimetype="text/plain", headers={"Cache-Control": "no-store"})
 
 
 @app.route("/sw.js")

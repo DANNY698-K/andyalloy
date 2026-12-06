@@ -1,8 +1,8 @@
-Flask>=3.0
-Werkzeug>=3.0
-requests>=2.31
-psycopg2-binary>=2.9
-pywebpush>=2.0
-cryptography>=42.0
-Pillow>=10.0
-gunicorn>=21.2
+Flask>=3.0,<4
+Werkzeug>=3.0,<4
+requests>=2.31,<3
+psycopg2-binary>=2.9,<3
+pywebpush>=2.0,<3
+cryptography>=42.0,<50
+Pillow>=10.0,<13
+gunicorn>=21.2,<24
