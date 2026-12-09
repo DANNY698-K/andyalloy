@@ -1937,7 +1937,7 @@ COMMON_COLOURS = {"Arctic White", "Urban Grey"}          # the colours the start
 THICKNESS_OPTIONS = [("normal", "Normal"), ("semi", "Semi-thick"), ("thick", "Thick"), ("advise", "Not sure, please advise me")]
 BURGLARY_OPTIONS = [("with", "With burglary protection"), ("without", "Without burglary protection")]
 SIZE_UNITS = [("ft", "feet"), ("in", "inches"), ("cm", "cm"), ("m", "metres")]
-GLASS_SUGGESTIONS = ["Clear", "Frosted", "Tinted"]
+GLASS_SUGGESTIONS = ["Clear", "Frosted", "Tinted (dark grey)", "Bronze", "Blue", "Green", "Reflective"]
 _CM_PER_UNIT = {"ft": 30.48, "in": 2.54, "cm": 1.0, "m": 100.0}
 
 
@@ -2994,6 +2994,34 @@ MORE_TEMPLATES_1 = {
   </div>
 </div>
 
+{% if featured and catalog_enabled %}
+<section class="lp-section" id="catalogue" style="padding-bottom:0;">
+  <div class="lp-head reveal">
+    <span class="lp-eyebrow">Catalogue</span>
+    <h2 class="lp-title">Choose it. Order it.</h2>
+    <p class="hc-sub">Tap <b>Order this</b> and tell us the size, thickness, units, colour and glass colour. Dees Aluminium confirms your final price.</p>
+  </div>
+  <div class="hc-grid">
+    {% for p in featured %}
+    <article class="hc-card">
+      {% if p.image_filename %}{% set pu = p.image_filename|photo_url("products") %}
+      <div class="pimg" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ p.name }}" loading="lazy"></div>
+      {% else %}<div class="pimg pimg-art">{{ category_graphic(p.category)|safe }}</div>{% endif %}
+      <div class="hc-body">
+        <div class="pcat">{{ p.category }}</div>
+        <h3 class="hc-name">{{ p.name }}</h3>
+        <div class="hc-price">{% if p.price > 0 %}<small>From</small> ₦{{ "{:,}".format(p.price) }}{% else %}Price on request{% endif %}</div>
+        {% if user and user.role == 'customer' %}<a class="btn btn-purple hc-order" href="{{ url_for('quote_request', product_id=p.id) }}">Order this</a>
+        {% elif not user %}<button class="btn btn-purple hc-order" type="button" onclick="document.getElementById('authModal').classList.add('open')">Order this</button>
+        {% else %}<a class="btn btn-purple hc-order" href="{{ url_for('catalog', cat=p.category) }}">View</a>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('catalog') }}">See the full catalogue →</a></div>
+</section>
+{% endif %}
+
 {% if todays_fact %}
 <section class="lp-section" id="todays-fact" style="padding-bottom:0;">
   <a href="{{ url_for('feed') }}#fact-{{ todays_fact.id }}" class="info-card reveal" style="display:block;text-decoration:none;color:inherit;">
@@ -3088,24 +3116,6 @@ MORE_TEMPLATES_1 = {
   </div>
   <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('services') }}">Explore all services →</a></div>
 
-  {% if featured and catalog_enabled %}
-  <div class="lp-subhead reveal"><h3>From the catalogue</h3><a href="{{ url_for('catalog') }}">View all →</a></div>
-  <div class="carousel carousel-mini" data-carousel role="region" aria-roledescription="carousel" aria-label="Featured products">
-    <div class="carousel-track" tabindex="0">
-      {% for p in featured %}
-      <a class="pcard-mini" href="{{ url_for('catalog', cat=p.category) }}">
-        {% if p.image_filename %}{% set pu = p.image_filename|photo_url("products") %}
-        <div class="pimg" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ p.name }}" loading="lazy"></div>
-        {% else %}<div class="pimg pimg-art">{{ category_graphic(p.category)|safe }}</div>{% endif %}
-        <div class="pm-name">{{ p.name }}</div>
-        <div class="pm-price">{% if p.price > 0 %}₦{{ "{:,}".format(p.price) }}{% else %}Ask for a quote{% endif %}</div>
-      </a>
-      {% endfor %}
-    </div>
-    <button class="carousel-btn prev" type="button" aria-label="Previous product">‹</button>
-    <button class="carousel-btn next" type="button" aria-label="Next product">›</button>
-  </div>
-  {% endif %}
 </section>
 
 <section class="lp-section" id="how-it-works">
@@ -5339,8 +5349,8 @@ MORE_TEMPLATES_3 = {
     {% for v, label in burglary_options %}<label class="opt"><input class="opt-input" type="radio" name="burglary" value="{{ v }}" {{ 'checked' if f.burglary == v }} required><span class="opt-box"><span>{{ label }}</span></span></label>{% endfor %}
   </div>
 
-  <div class="qr-step"><b>5. Glass</b> <small>Type or choose the glass you prefer. Andy will confirm what is available.</small></div>
-  <input type="text" name="glass" list="glassList" maxlength="80" value="{{ f.glass or '' }}" placeholder="e.g. Clear, Frosted, Tinted" required>
+  <div class="qr-step"><b>5. Glass colour</b> <small>Type or choose the glass colour you prefer. Andy will confirm what is available.</small></div>
+  <input type="text" name="glass" list="glassList" maxlength="80" value="{{ f.glass or '' }}" placeholder="e.g. Clear, Frosted, Tinted, Bronze" required>
   <datalist id="glassList">{% for g in glass_suggestions %}<option value="{{ g }}">{% endfor %}</datalist>
 
   <div class="qr-step"><b>6. Where will it go?</b></div>
@@ -6366,9 +6376,9 @@ body.theme-green {
   --gold: #22C55E;
   --teal: #22C55E;
 }
-body.theme-green .btn-purple,
 body.theme-green .btn-teal,
 body.theme-green .btn-gold { color: #04140A; }
+body.theme-green .btn-purple { color: #fff; }
 /* soft shadows keep white cards readable on a white page */
 body:not(.dark-mode) :where(.card, .job-card, .feed-post, .info-card, .settings-card, .lp-card, .svc-card, .lp-work-card, .step-card, .stat-tile) {
   box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 10px 30px rgba(15,23,42,.06);
@@ -6519,8 +6529,8 @@ main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
 
 /* ===== Buttons ===== */
 .btn { border: none; border-radius: 8px; padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer; }
-.btn-purple { background: var(--accent); color: #fff; }
-.btn-purple:hover { background: var(--accent-dark); }
+.btn-purple { background: #1E3A8A; color: #fff; }
+.btn-purple:hover { background: #1E40AF; }
 .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--navy); }
 .btn-outline-light { background: transparent; border: 1px solid rgba(255,255,255,0.5); color: #fff; }
 .btn-teal { background: var(--teal); color: #fff; }
@@ -7136,6 +7146,18 @@ body.dark-mode .svc-art { background: radial-gradient(ellipse at 50% 42%, rgba(3
 }
 @media (min-width: 1040px) { .carousel-cards .carousel-track { grid-template-columns: repeat(5, 1fr); gap: 14px; } .svc-art .svc-svg { height: 118px; } }
 
+
+/* homepage catalogue, directly under the hero */
+.hc-sub { font-size: 14px; color: var(--text-muted); max-width: 560px; margin: 6px auto 0; line-height: 1.55; }
+.hc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.hc-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; }
+.hc-body { display: flex; flex-direction: column; gap: 4px; padding: 8px 4px 4px; flex: 1; }
+.hc-name { font-size: 14px; font-weight: 600; color: var(--navy); margin: 0; line-height: 1.3; }
+.hc-price { font-size: 14px; font-weight: 700; color: var(--accent); }
+.hc-price small { font-weight: 500; color: var(--text-muted); font-size: 11px; }
+.hc-order { margin-top: auto; width: 100%; text-align: center; border-radius: 999px; padding: 10px 12px; display: inline-flex; align-items: center; justify-content: center; }
+@media (min-width: 721px) { .hc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+
 /* featured products strip */
 .carousel-mini { --slide-w: 150px; }
 .pcard-mini { display: block; text-decoration: none; color: inherit; background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 8px; transition: transform .25s, border-color .25s; }
@@ -7471,7 +7493,7 @@ body.dark-mode .svcp-art { background: rgba(7,12,26,.55); }
 html.no-splash #splash { display: none; }
 #splash {
   position: fixed; inset: 0; z-index: 20000; cursor: pointer;
-  background: radial-gradient(ellipse at 50% 42%, #12264A 0%, #0A1020 62%);
+  background: radial-gradient(ellipse at 50% 42%, #1E40AF 0%, #0B2A7A 45%, #061A4F 100%);
   display: flex; align-items: center; justify-content: center; text-align: center;
   transition: opacity .7s ease, visibility .7s ease, transform .7s ease;
 }
@@ -7518,7 +7540,7 @@ html.no-splash #splash { display: none; }
 }
 .splash-smile { display: inline-block; animation: splashPop 1.6s 1.6s ease-in-out infinite; }
 .splash-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.08); }
-.splash-bar i { display: block; height: 100%; width: 0; background: var(--accent); animation: splashBar 3.7s linear forwards; }
+.splash-bar i { display: block; height: 100%; width: 0; background: #60A5FA; animation: splashBar 3.7s linear forwards; }
 .splash-tap { position: absolute; bottom: 22px; left: 0; right: 0; font-size: 12px; color: rgba(255,255,255,.4); animation: splashUp 1s 1.8s ease both; }
 @keyframes splashFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-16px); } }
 @keyframes splashShadow { 0%,100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.78); opacity: .5; } }
@@ -9954,7 +9976,7 @@ def quote_request(product_id):
     if form["burglary"] not in dict(BURGLARY_OPTIONS):
         return page(form, "Please choose with or without burglary protection.", 400)
     if not form["glass"]:
-        return page(form, "Please tell us the glass you prefer, for example Clear, Frosted or Tinted.", 400)
+        return page(form, "Please tell us the glass colour you prefer, for example Clear, Frosted, Tinted or Bronze.", 400)
     if not form["location"]:
         return page(form, "Please tell us the area where it will be delivered and fitted.", 400)
     if _login_rate_limited(f"quote:{user['id']}"):
