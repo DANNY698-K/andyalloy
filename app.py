@@ -1,4 +1,4 @@
-from flask import g, Flask, render_template, request, redirect, url_for, session, flash, Response, send_from_directory, jsonify, get_flashed_messages
+from flask import g, Flask, render_template, request, redirect, url_for, session, flash, Response, send_from_directory, jsonify, get_flashed_messages, render_template_string
 from markupsafe import escape
 from jinja2 import DictLoader
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -117,7 +117,7 @@ def _err_413(e):
 @app.errorhandler(500)
 def _err_500(e):
     print("[ANDY] Unhandled error:", repr(getattr(e, "original_exception", e)))
-    return _error_response(500, "Something went wrong", "Sorry, something went wrong on our side. Please try again in a moment. If it keeps happening, let Andy know.", "🛠️")
+    return _error_response(500, "Something went wrong", "Sorry, something went wrong on our side. Please try again in a moment. If it keeps happening, let Dees know.", "🛠️")
 
 
 def _same_site_referrer(default):
@@ -358,7 +358,7 @@ def upload_video_media(file_storage):
 # Optional: NOTIFY_EMAIL (who receives alerts), SMTP_HOST, SMTP_PORT.
 #
 # Resend (https://resend.com) is also supported and is the better choice on hosts that block SMTP:
-#   RESEND_API_KEY=re_xxx   MAIL_FROM="Andy Alloy <alerts@yourdomain.com>"
+#   RESEND_API_KEY=re_xxx   MAIL_FROM="Dees Aluminium <alerts@yourdomain.com>"
 # When RESEND_API_KEY is set it is used instead of SMTP. To email customers, the domain in MAIL_FROM
 # must be verified in Resend (without one, Resend only delivers to your own Resend account email).
 # ---------------------------------------------------------------------------
@@ -372,7 +372,7 @@ SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER = os.environ.get("SMTP_USER", "")
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
-MAIL_FROM = os.environ.get("MAIL_FROM", "").strip() or ("Andy Alloy <onboarding@resend.dev>" if RESEND_API_KEY else SMTP_USER)
+MAIL_FROM = os.environ.get("MAIL_FROM", "").strip() or ("Dees Aluminium <onboarding@resend.dev>" if RESEND_API_KEY else SMTP_USER)
 # A customer is emailed about every new reply. Raise this (in seconds) only if rapid chats feel too noisy.
 CUSTOMER_EMAIL_MIN_GAP_SECONDS = int(os.environ.get("CUSTOMER_EMAIL_MIN_GAP_SECONDS", "0"))
 
@@ -604,7 +604,7 @@ def admin_inbox():
 
 # ---------------------------------------------------------------------------
 # WEB PUSH — browser notifications (like Temu on the web). They appear even
-# when the ANDY tab is closed. Needs HTTPS (Render has it) and `pywebpush` in
+# when the DEES tab is closed. Needs HTTPS (Render has it) and `pywebpush` in
 # requirements.txt. VAPID keys are created automatically the first time and
 # kept in the database; set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY to override.
 # ---------------------------------------------------------------------------
@@ -736,7 +736,7 @@ _customer_email_last = {}
 
 
 def _notify_customer_of_message(sender, job, text, attachment_kind):
-    """Emails the client about every reply from Andy or the artisan."""
+    """Emails the client about every reply from Dees or the artisan."""
     try:
         if sender.get("role") not in ("owner", "artisan"):
             return
@@ -749,11 +749,11 @@ def _notify_customer_of_message(sender, job, text, attachment_kind):
         if not cust or not cust["email"]:
             return
         _customer_email_last[job["id"]] = now
-        who = "Andy Alloy" if sender.get("role") == "owner" else "Your artisan"
+        who = "Dees Aluminium" if sender.get("role") == "owner" else "Your artisan"
         snippet = (text or "").strip()[:300] or ("sent you a photo." if attachment_kind == "image" else "sent you a file.")
         link = url_for("job_thread", job_id=job["id"], _external=True)
         body = (f"Hi {cust['name']},\n\n{who} replied about \"{job['title']}\":\n\n{snippet}\n\n"
-                f"Open the conversation: {link}\n\nYou are receiving this because you have an open request with Andy Alloy.\n")
+                f"Open the conversation: {link}\n\nYou are receiving this because you have an open request with Dees Aluminium.\n")
         send_email_async(cust["email"], f"New reply about: {job['title']}"[:120], body)
     except Exception as exc:
         print("[ANDY] Client alert failed:", exc)
@@ -817,13 +817,13 @@ self.addEventListener('notificationclick', function(event) {
 """
 
 
-STAFF_LOGIN_HTML = """<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ANDY staff login</title>
+STAFF_LOGIN_HTML = """<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>DEES staff login</title>
 <style>body{margin:0;background:#0A1020;color:#fff;font-family:-apple-system,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
 .box{width:100%;max-width:340px}h1{font-size:22px;margin:0 0 6px}p{color:#9ca3af;font-size:14px;margin:0 0 18px}
 input{width:100%;box-sizing:border-box;padding:14px;margin-bottom:12px;border-radius:10px;border:1px solid #1E2D4A;background:#111A2E;color:#fff;font-size:16px}
 button{width:100%;padding:14px;border:none;border-radius:10px;background:#22C55E;color:#04140A;font-weight:700;font-size:16px;cursor:pointer}a{color:#22C55E;font-size:13px}.err{background:#3b1d1d;color:#fca5a5;border-radius:8px;padding:10px 12px;font-size:14px;margin-bottom:12px}</style></head>
 <body><form class="box" method="POST" action="/login"><input type="hidden" name="csrf_token" value="__TOKEN__"><input type="hidden" name="from" value="staff">
-<h1>Staff login</h1><p>For the ANDY owner and team.</p>__ERR__
+<h1>Staff login</h1><p>For the DEES owner and team.</p>__ERR__
 <input type="email" name="email" placeholder="Email" value="__EMAIL__" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
 <div style="position:relative"><input type="password" id="pw" name="password" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding-right:64px" required><button type="button" id="pwt" style="position:absolute;right:6px;top:6px;width:auto;padding:8px 10px;margin:0;background:transparent;color:#22C55E;font-size:13px" onclick="var i=document.getElementById('pw');var s=i.type==='password';i.type=s?'text':'password';this.textContent=s?'Hide':'Show'">Show</button></div>
 <button type="submit">Log in</button><p style="margin-top:14px"><a href="/forgot-password">Forgot password?</a></p></form></body></html>"""
@@ -876,7 +876,7 @@ def _png_encode(w, h, rows):
 
 @functools.lru_cache(maxsize=16)
 def _logo_png(w, h, mark_frac):
-    """The Andy mark (green triangle with the square over it) on the dark brand colour, drawn pixel by pixel."""
+    """The Dees mark (green triangle with the square over it) on the dark brand colour, drawn pixel by pixel."""
     sc = (h * mark_frac) / 19.0
     ox, oy = w / 2 - 8 * sc, h / 2 - 9.5 * sc
 
@@ -913,7 +913,7 @@ BRAND_NAME = os.environ.get("BRAND_NAME", "Dees Aluminium")
 BRAND_SHORT = os.environ.get("BRAND_SHORT", "DEES")
 BRAND_SERVICE = os.environ.get("BRAND_SERVICE", "Aluminium Service Provider")
 BRAND_MOTTO = os.environ.get("BRAND_MOTTO", "Built to Trust. Built to Beautify.")
-VIDEOS_ENABLED = os.environ.get("VIDEOS_ENABLED", "0") == "1"
+VIDEOS_ENABLED = os.environ.get("VIDEOS_ENABLED", "1") == "1"
 app.jinja_env.globals.update(VIDEOS_ENABLED=VIDEOS_ENABLED, BRAND_NAME=BRAND_NAME, BRAND_SHORT=BRAND_SHORT, BRAND_SERVICE=BRAND_SERVICE, BRAND_MOTTO=BRAND_MOTTO)
 
 _logo_cache = {}
@@ -931,13 +931,16 @@ def _current_logo_value():
 
 def _logo_image():
     """The uploaded logo as a Pillow image (RGBA), or None when no logo has been uploaded."""
-    value = _current_logo_value()
-    if not value or Image is None:
+    value = _current_logo_value() or "@builtin"
+    if Image is None:
         return None
     if value in _logo_cache:
         return _logo_cache[value].copy()
     try:
-        if value.startswith("http"):
+        if value == "@builtin":
+            with open(os.path.join(BASE_DIR, "static", "brand", "logo.png"), "rb") as fh:
+                data = fh.read()
+        elif value.startswith("http"):
             data = requests.get(value, timeout=15).content
         else:
             with open(os.path.join(LOGO_UPLOAD_DIR, value), "rb") as fh:
@@ -1466,6 +1469,22 @@ def _add_column_if_missing(conn, table, column, coldef):
         cols.append(column)
 
 
+BUILTIN_CATALOGUE = [
+    # (category, name, type, description: only frame colour and glass colour, image file)
+    ("Partitions", "Toilet partition", "", "Frame: White · Board and door: White", "part-white.jpg"),
+    ("Partitions", "Toilet partition", "", "Frame: White · Board and door: Blue", "part-blue.jpg"),
+    ("Partitions", "Toilet partition with doors", "", "Frame: Grey · Board and door: Grey", "part-grey.jpg"),
+    ("Windows", "Casement window", "", "Frame: White · Glass: Tinted", "win-casement-white.jpg"),
+    ("Windows", "Casement window", "", "Frame: Grey · Glass: Blue", "win-casement-grey.jpg"),
+    ("Windows", "Projected window", "", "Frame: White · Glass: Blue reflective", "win-projected.jpg"),
+    ("Doors", "Hinged door", "", "Frame: Silver · Glass: Clear", "door-hinged-2.jpg"),
+    ("Doors", "Hinged door", "", "Frame: Silver · Glass: Clear", "door-hinged-1.jpg"),
+    ("Doors", "Entrance door", "", "Frame: White · Glass: Blue and reflective silver-blue", "door-entrance.jpg"),
+    ("Doors", "Fixed-light door", "", "Frame: Dark grey · Glass: Frosted white", "door-grey-fixed.jpg"),
+    ("Doors", "Toilet door", "", "Frame: White · Glass: None, white board panel", "door-toilet.jpg"),
+]
+
+
 def init_db():
     _COL_CACHE.clear()
     conn = get_db()
@@ -1623,6 +1642,8 @@ def init_db():
     _add_column_if_missing(conn, "products", "colour", "TEXT DEFAULT ''")
     _add_column_if_missing(conn, "products", "colours_json", "TEXT DEFAULT ''")
     _add_column_if_missing(conn, "products", "style", "TEXT DEFAULT ''")
+    _add_column_if_missing(conn, "products", "seed_key", "TEXT DEFAULT ''")
+    _add_column_if_missing(conn, "products", "seed_locked", "INTEGER DEFAULT 0")
     _add_column_if_missing(conn, "messages", "read_by_owner", "INTEGER DEFAULT 0")
     _add_column_if_missing(conn, "messages", "read_by_customer", "INTEGER DEFAULT 1")
     _add_column_if_missing(conn, "messages", "read_by_artisan", "INTEGER DEFAULT 1")
@@ -1740,6 +1761,24 @@ def init_db():
     """)
     conn.commit()
 
+    # Built-in catalogue (BUILTIN_CATALOGUE, near the top of this file). Edit that list and redeploy to change these products;
+    # a product edited or removed in the admin is left alone from then on, so the admin always has the last word.
+    try:
+        conn.execute("CREATE TABLE IF NOT EXISTS app_flags (name TEXT PRIMARY KEY)")
+        for cat, name, style, desc, img in BUILTIN_CATALOGUE:
+            path = "/static/catalogue/" + img
+            row = conn.execute("SELECT id, seed_locked FROM products WHERE seed_key=? OR image_filename=? ORDER BY id LIMIT 1", (img, path)).fetchone()
+            if row is None:
+                if not conn.execute("SELECT 1 FROM app_flags WHERE name=?", ("seed_deleted:" + img,)).fetchone():
+                    conn.execute("INSERT INTO products (name, category, description, price, sizes_csv, image_filename, style, seed_key, seed_locked) VALUES (?, ?, ?, 0, '', ?, ?, ?, 0)",
+                                 (name, cat, desc, path, style, img))
+            elif not row["seed_locked"]:
+                conn.execute("UPDATE products SET name=?, category=?, description=?, style=?, image_filename=?, seed_key=? WHERE id=?",
+                             (name, cat, desc, style, path, img, row["id"]))
+        conn.commit()
+    except Exception as exc:
+        print("[ANDY] Catalogue seed skipped:", exc)
+
     # Owner credentials come from environment variables so the real production
     # password is never baked into the source code. ADMIN_EMAIL/ADMIN_PASSWORD
     # must be set before going live; the fallback values below are for local
@@ -1845,9 +1884,9 @@ def get_site_content():
 WORKER_SVGS = {'1': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="a1-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17294B"/><stop offset="1" stop-color="#0B1630"/></linearGradient><linearGradient id="a1-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A8EAFF"/><stop offset=".55" stop-color="#43A6DD"/><stop offset="1" stop-color="#1A5E96"/></linearGradient><linearGradient id="a1-alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F7FB"/><stop offset=".5" stop-color="#BFCAD6"/><stop offset="1" stop-color="#8793A1"/></linearGradient></defs><rect width="400" height="300" fill="url(#a1-bg)"/><rect y="196" width="400" height="104" fill="#1B2438"/><rect y="194" width="400" height="4" fill="#2C3A58"/><line x1="30" y1="40" x2="30" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="30" y1="38.4" x2="30" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="52" y1="40" x2="52" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="52" y1="38.4" x2="52" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="74" y1="40" x2="74" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="74" y1="38.4" x2="74" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="96" y1="40" x2="96" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="96" y1="38.4" x2="96" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="118" y1="40" x2="118" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="118" y1="38.4" x2="118" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="140" y1="40" x2="140" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="140" y1="38.4" x2="140" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><rect x="18" y="100" width="150" height="5" fill="#3A4A6B"/><rect x="18" y="150" width="150" height="5" fill="#3A4A6B"/><rect x="250" y="40" width="110" height="82" rx="3" fill="none" stroke="url(#a1-alu)" stroke-width="9"/><rect x="259" y="49" width="92" height="64" fill="url(#a1-glass)" opacity=".7"/><line x1="305" y1="49" x2="305" y2="113" stroke="#C9D3DE" stroke-width="5"/><rect x="60" y="188" width="300" height="14" rx="3" fill="#8A6A4A"/><rect x="72" y="202" width="10" height="70" fill="#6B523A"/><rect x="338" y="202" width="10" height="70" fill="#6B523A"/><rect x="262" y="176" width="64" height="12" rx="2" fill="#35425F"/><circle cx="292" cy="170" r="17" fill="#C9D3DE" stroke="#7B8896" stroke-width="2"/><circle cx="292" cy="170" r="4" fill="#4A5568"/><rect x="288" y="140" width="8" height="26" fill="#EF4444"/><line x1="96" y1="181" x2="252" y2="181" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="96" y1="179.4" x2="252" y2="179.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><rect x="126" y="170" width="16" height="11" rx="2" fill="#F5C518"/><path d="M171.1,226.1 L166.6,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><path d="M184.6,226.1 L186.8,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><rect x="157.1" y="261.2" width="18.9" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="177.3" y="261.2" width="20.2" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="164.4" y="172.1" width="35.1" height="54.0" rx="9.5" fill="#1F2A44"/><path d="M165.8,177.5 L176.6,226.1 L165.8,226.1 Z M198.2,177.5 L187.4,226.1 L198.2,226.1 Z" fill="#22C55E"/><rect x="165.8" y="207.2" width="32.4" height="5.4" fill="#E8FFF1" opacity=".85"/><path d="M167.2,182.9 L177.8,158.1 L196.0,178.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="196.0" cy="178.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><path d="M196.8,182.9 L172.9,195.3 L150.0,181.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="150.0" cy="181.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="179.1" y="166.7" width="8.1" height="10.8" fill="#D9A47A"/><circle cx="183.2" cy="154.6" r="16.2" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="171.0" y="151.9" width="24.3" height="8.1" rx="4.1" fill="#9FD8F2" stroke="#2A4A6A" stroke-width="1"/><path d="M164.3,149.2 A18.9,17.6 0 0 1 202.1,149.2 Z" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><rect x="160.2" y="147.8" width="45.9" height="5.4" rx="2.7" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><circle cx="270" cy="164" r="1.6" fill="#FFD166"/><circle cx="262" cy="158" r="1.6" fill="#FFD166"/><circle cx="276" cy="156" r="1.6" fill="#FFD166"/><rect y="272" width="400" height="28" fill="#111B30"/></svg>', '2': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="a2-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17294B"/><stop offset="1" stop-color="#0B1630"/></linearGradient><linearGradient id="a2-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A8EAFF"/><stop offset=".55" stop-color="#43A6DD"/><stop offset="1" stop-color="#1A5E96"/></linearGradient><linearGradient id="a2-alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F7FB"/><stop offset=".5" stop-color="#BFCAD6"/><stop offset="1" stop-color="#8793A1"/></linearGradient></defs><rect width="400" height="300" fill="url(#a2-bg)"/><rect x="70" y="30" width="260" height="240" fill="#C9C2B6"/><line x1="70" y1="30" x2="330" y2="30" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="30" x2="70" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="30" x2="110" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="30" x2="150" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="30" x2="190" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="30" x2="230" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="30" x2="270" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="30" x2="310" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="50" x2="330" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="50" x2="90" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="50" x2="130" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="50" x2="170" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="50" x2="210" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="50" x2="250" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="50" x2="290" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="50" x2="70" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="70" x2="330" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="70" x2="70" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="70" x2="110" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="70" x2="150" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="70" x2="190" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="70" x2="230" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="70" x2="270" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="70" x2="310" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="90" x2="330" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="90" x2="90" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="90" x2="130" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="90" x2="170" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="90" x2="210" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="90" x2="250" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="90" x2="290" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="90" x2="70" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="110" x2="330" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="110" x2="70" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="110" x2="110" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="110" x2="150" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="110" x2="190" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="110" x2="230" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="110" x2="270" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="110" x2="310" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="130" x2="330" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="130" x2="90" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="130" x2="130" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="130" x2="170" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="130" x2="210" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="130" x2="250" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="130" x2="290" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="130" x2="70" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="150" x2="330" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="150" x2="70" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="150" x2="110" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="150" x2="150" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="150" x2="190" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="150" x2="230" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="150" x2="270" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="150" x2="310" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="170" x2="330" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="170" x2="90" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="170" x2="130" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="170" x2="170" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="170" x2="210" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="170" x2="250" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="170" x2="290" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="170" x2="70" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="190" x2="330" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="190" x2="70" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="190" x2="110" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="190" x2="150" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="190" x2="190" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="190" x2="230" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="190" x2="270" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="190" x2="310" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="210" x2="330" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="210" x2="90" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="210" x2="130" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="210" x2="170" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="210" x2="210" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="210" x2="250" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="210" x2="290" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="210" x2="70" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="230" x2="330" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="230" x2="70" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="230" x2="110" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="230" x2="150" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="230" x2="190" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="230" x2="230" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="230" x2="270" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="230" x2="310" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="250" x2="330" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="250" x2="90" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="250" x2="130" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="250" x2="170" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="250" x2="210" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="250" x2="250" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="250" x2="290" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="250" x2="70" y2="270" stroke="#A9A194" stroke-width="1.4"/><rect x="130" y="80" width="140" height="110" fill="#0B1630"/><rect x="136" y="86" width="128" height="98" rx="2" fill="url(#a2-glass)" stroke="url(#a2-alu)" stroke-width="9"/><line x1="200" y1="86" x2="200" y2="184" stroke="#DCE5EE" stroke-width="6"/><path d="M146 96 L172 96 L152 160 L146 160 Z" fill="#fff" opacity=".35"/><rect x="195" y="130" width="3" height="22" rx="1.5" fill="#44505F"/><rect x="150" y="70" width="100" height="9" rx="2" fill="#F5C518" stroke="#B8920F"/><rect x="192" y="72" width="16" height="5" rx="2" fill="#B9F6CA"/><circle cx="200" cy="74.5" r="2" fill="#16A34A"/><rect y="270" width="400" height="30" fill="#111B30"/><rect x="60" y="266" width="280" height="6" fill="#6B6559"/><path d="M92.2,226.1 L86.5,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><path d="M105.8,226.1 L106.8,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><rect x="77.1" y="261.2" width="18.9" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="97.3" y="261.2" width="20.2" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="88.5" y="172.1" width="35.1" height="54.0" rx="9.5" fill="#1F2A44"/><path d="M89.8,177.5 L100.6,226.1 L89.8,226.1 Z M122.2,177.5 L111.4,226.1 L122.2,226.1 Z" fill="#22C55E"/><rect x="89.8" y="207.2" width="32.4" height="5.4" fill="#E8FFF1" opacity=".85"/><path d="M91.2,182.9 L109.4,148.4 L136.0,120.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="136.0" cy="120.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><path d="M120.8,182.9 L134.5,142.5 L138.0,100.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="138.0" cy="100.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="104.0" y="166.7" width="8.1" height="10.8" fill="#D9A47A"/><circle cx="108.0" cy="154.6" r="16.2" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="95.8" y="151.9" width="24.3" height="8.1" rx="4.1" fill="#9FD8F2" stroke="#2A4A6A" stroke-width="1"/><path d="M89.1,149.2 A18.9,17.6 0 0 1 126.9,149.2 Z" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><rect x="85.0" y="147.8" width="45.9" height="5.4" rx="2.7" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><path d="M294.2,226.1 L294.6,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><path d="M307.8,226.1 L314.8,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><rect x="285.1" y="261.2" width="18.9" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="305.4" y="261.2" width="20.2" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="276.4" y="172.1" width="35.1" height="54.0" rx="9.5" fill="#1F2A44"/><path d="M277.8,177.5 L288.6,226.1 L277.8,226.1 Z M310.2,177.5 L299.4,226.1 L310.2,226.1 Z" fill="#22C55E"/><rect x="277.8" y="207.2" width="32.4" height="5.4" fill="#E8FFF1" opacity=".85"/><path d="M279.1,182.9 L276.6,149.3 L264.0,118.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="264.0" cy="118.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><path d="M308.9,182.9 L282.5,170.7 L262.0,150.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="262.0" cy="150.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="287.9" y="166.7" width="8.1" height="10.8" fill="#D9A47A"/><circle cx="292.0" cy="154.6" r="16.2" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="279.9" y="151.9" width="24.3" height="8.1" rx="4.1" fill="#9FD8F2" stroke="#2A4A6A" stroke-width="1"/><path d="M273.1,149.2 A18.9,17.6 0 0 1 310.9,149.2 Z" fill="#FFFFFF" stroke="#B8920F" stroke-width="1"/><rect x="269.1" y="147.8" width="45.9" height="5.4" rx="2.7" fill="#FFFFFF" stroke="#B8920F" stroke-width="1"/><rect x="318" y="214" width="26" height="12" rx="3" fill="#22C55E"/><rect x="342" y="217" width="12" height="5" fill="#44505F"/></svg>', '3': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="a3-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17294B"/><stop offset="1" stop-color="#0B1630"/></linearGradient><linearGradient id="a3-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A8EAFF"/><stop offset=".55" stop-color="#43A6DD"/><stop offset="1" stop-color="#1A5E96"/></linearGradient><linearGradient id="a3-alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F7FB"/><stop offset=".5" stop-color="#BFCAD6"/><stop offset="1" stop-color="#8793A1"/></linearGradient></defs><rect width="400" height="300" fill="url(#a3-bg)"/><rect y="270" width="400" height="30" fill="#111B30"/><rect y="268" width="400" height="4" fill="#2C3A58"/><rect x="200" y="46" width="112" height="224" rx="3" fill="url(#a3-alu)" stroke="#7B8896" stroke-width="2"/><rect x="214" y="62" width="84" height="120" rx="2" fill="url(#a3-glass)" stroke="#5A6878"/><path d="M222 70 L246 70 L224 150 L222 150 Z" fill="#fff" opacity=".35"/><rect x="214" y="196" width="84" height="58" rx="2" fill="url(#a3-alu)" stroke="#7B8896"/><rect x="288" y="118" width="7" height="60" rx="3.5" fill="#3F4A58"/><rect x="289.5" y="120" width="2" height="56" fill="#B8C6D6"/><polygon points="40,262 48,60 128,52 130,262" fill="#9BE6FF" opacity=".35" stroke="#CDEBFA" stroke-width="3"/><path d="M58 70 L92 66 L64 200 L56 200 Z" fill="#fff" opacity=".35"/><rect x="136" y="244" width="48" height="26" rx="3" fill="#B91C1C"/><rect x="136" y="244" width="48" height="6" rx="2" fill="#7F1D1D"/><rect x="154" y="238" width="12" height="8" rx="2" fill="none" stroke="#7F1D1D" stroke-width="3"/><path d="M173.4,226.1 L166.6,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><path d="M186.9,226.1 L186.8,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><rect x="157.1" y="261.2" width="18.9" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="177.3" y="261.2" width="20.2" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="172.4" y="172.1" width="35.1" height="54.0" rx="9.5" fill="#1F2A44"/><path d="M173.8,177.5 L184.6,226.1 L173.8,226.1 Z M206.2,177.5 L195.4,226.1 L206.2,226.1 Z" fill="#22C55E"/><rect x="173.8" y="207.2" width="32.4" height="5.4" fill="#E8FFF1" opacity=".85"/><path d="M175.2,182.9 L200.0,151.7 L232.0,128.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="232.0" cy="128.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><path d="M204.8,182.9 L247.8,166.0 L286.0,140.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="286.0" cy="140.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="188.8" y="166.7" width="8.1" height="10.8" fill="#D9A47A"/><circle cx="192.8" cy="154.6" r="16.2" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="180.7" y="151.9" width="24.3" height="8.1" rx="4.1" fill="#9FD8F2" stroke="#2A4A6A" stroke-width="1"/><path d="M173.9,149.2 A18.9,17.6 0 0 1 211.7,149.2 Z" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><rect x="169.9" y="147.8" width="45.9" height="5.4" rx="2.7" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><rect x="286" y="132" width="22" height="12" rx="3" fill="#22C55E"/><rect x="306" y="136" width="10" height="4" fill="#44505F"/><rect x="290" y="143" width="8" height="14" rx="2" fill="#16A34A"/></svg>'}
 
 ABOUT_ART = [
-    ("Illustration: an Andy fabricator cutting an aluminum window profile in the workshop", "Fabrication in the workshop"),
-    ("Illustration: two Andy artisans fitting an aluminum sliding window into a wall", "Installing a sliding window"),
-    ("Illustration: an Andy artisan fitting the handle on an aluminum and glass door", "Finishing an aluminum door"),
+    ("Illustration: an Dees fabricator cutting an aluminum window profile in the workshop", "Fabrication in the workshop"),
+    ("Illustration: two Dees artisans fitting an aluminum sliding window into a wall", "Installing a sliding window"),
+    ("Illustration: an Dees artisan fitting the handle on an aluminum and glass door", "Finishing an aluminum door"),
 ]
 
 
@@ -1884,6 +1923,13 @@ def get_about_slides(limit=6):
         slides.append({"src": url_for("about_art", n=i + 1), "alt": alt, "caption": cap, "illustration": True})
         i += 1
     return slides
+
+
+def get_category_showcase(conn, category, limit=4):
+    rows = conn.execute(
+        "SELECT (SELECT filename FROM work_photos WHERE work_id = work_posts.id AND COALESCE(kind, 'image') = 'image' ORDER BY id LIMIT 1) AS photo "
+        "FROM work_posts WHERE category = ? AND COALESCE(status, 'approved') = 'approved' ORDER BY id DESC LIMIT ?", (category, limit)).fetchall()
+    return [r["photo"] for r in rows if r["photo"]]
 
 
 def get_featured_products(limit=8):
@@ -1937,7 +1983,7 @@ COMMON_COLOURS = {"Arctic White", "Urban Grey"}          # the colours the start
 THICKNESS_OPTIONS = [("normal", "Normal"), ("semi", "Semi-thick"), ("thick", "Thick"), ("advise", "Not sure, please advise me")]
 BURGLARY_OPTIONS = [("with", "With burglary protection"), ("without", "Without burglary protection")]
 SIZE_UNITS = [("ft", "feet"), ("in", "inches"), ("cm", "cm"), ("m", "metres")]
-GLASS_SUGGESTIONS = ["Clear", "Frosted", "Tinted"]
+GLASS_SUGGESTIONS = ["Clear", "Frosted", "Tinted (dark grey)", "Bronze", "Blue", "Green", "Reflective"]
 _CM_PER_UNIT = {"ft": 30.48, "in": 2.54, "cm": 1.0, "m": 100.0}
 
 
@@ -2167,11 +2213,13 @@ TEMPLATES = {
 
     <div class="bottom-links">
       <div class="mode-row"><span>🌗 Dark mode</span><button type="button" class="mode-switch sm" role="switch" aria-checked="{{ 'true' if dark else 'false' }}" aria-label="Dark mode" onclick="toggleMode()"><span class="ms-ico ms-sun">☀️</span><span class="ms-ico ms-moon">🌙</span><span class="ms-knob"></span></button></div>
-      <a href="{{ url_for('about') }}" class="{{ 'active' if active_page == 'about' }}"><span class="icon">ℹ️</span><span>About Andy</span></a>
+      <a href="{{ url_for('about') }}" class="{{ 'active' if active_page == 'about' }}"><span class="icon">ℹ️</span><span>About Dees</span></a>
       {% if user and user.role in ('customer', 'artisan') %}
-        <a href="{{ url_for('contact_support') }}" class="dup-tab"><span class="icon">💬</span><span>Contact Andy</span></a>
+        <a href="{{ url_for('contact_support') }}" class="dup-tab"><span class="icon">💬</span><span>Contact Dees</span></a>
         <a href="{{ url_for('support_feedback') }}"><span class="icon">📝</span><span>Feedback</span></a>
         <a href="{{ url_for('support_bug') }}"><span class="icon">🐞</span><span>Report a Bug</span></a>
+      {% elif not user %}
+        <button onclick="openAuth()"><span class="icon">🐞</span><span>Report a Bug</span></button>
       {% endif %}
       {% if user %}
         <a href="{{ url_for('settings') }}" class="{{ 'active' if active_page == 'settings' }}"><span class="icon">⚙️</span><span>Settings</span></a>
@@ -2234,7 +2282,7 @@ TEMPLATES = {
         <div class="footer-brand">
           <div class="footer-logo">{% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}<span class="nav-word">{{ BRAND_NAME }}<span>.</span></span></div>
           <p class="footer-motto">Crafted in Aluminium. Built to Beautify.</p>
-          <p>Andy is starting with its own team of aluminum (alloy) fabricators. Every job runs through Andy, and you pay Andy.</p>
+          <p>Dees is starting with its own team of aluminum (alloy) fabricators. Every job runs through Dees, and you pay Dees.</p>
         </div>
         <div class="footer-col">
           <h4>Explore</h4>
@@ -2257,7 +2305,7 @@ TEMPLATES = {
           {% if contact.whatsapp %}<a href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">💬 WhatsApp</a>{% endif %}
           {% if contact.email %}<a href="mailto:{{ contact.email }}">✉️ {{ contact.email }}</a>{% endif %}
           {% if contact.address %}<span>📍 {{ contact.address }}</span>{% endif %}
-          {% if not (contact.phone or contact.whatsapp or contact.email or contact.address) %}<span>Sign up to chat with Andy directly.</span>{% endif %}
+          {% if not (contact.phone or contact.whatsapp or contact.email or contact.address) %}<span>Sign up to chat with Dees directly.</span>{% endif %}
         </div>
       </div>
       <div class="footer-bottom">© {{ current_year }} {{ BRAND_NAME }}. All rights reserved. <span class="footer-legal"><a href="{{ url_for('terms') }}">Terms &amp; Conditions</a><a href="{{ url_for('privacy') }}">Privacy Policy</a></span></div>
@@ -2658,11 +2706,11 @@ if (location.hash.indexOf('#reviews-') === 0) {
 <script>
 window.startAndyTour = function() {
   var defs = [
-    {sel: '.hero-name', title: 'Welcome to ANDY 😊', text: "Let me show you around. It takes about 20 seconds."},
+    {sel: '.hero-name', title: 'Welcome to DEES 😊', text: "Let me show you around. It takes about 20 seconds."},
     {sel: 'a[href$="/catalog"]', title: 'Catalogue 🛒', text: 'Browse windows, doors and more, with prices and sizes, ready to order.'},
-    {sel: '.sidebar a[href$="/request-service"]', title: 'Request a Service 🛠️', text: 'Need something fixed or built? Start a request here and Andy takes it from there.'},
-    {sel: '.sidebar a[href$="/notifications"]', title: 'Notifications 🔔', text: 'A green number shows up here whenever Andy or your artisan replies.'},
-    {sel: '.help-icon-btn, .sidebar a[href$="/contact-support"]', title: 'Talk to Andy 💬', text: 'Tap here any time to chat directly, with photos and files.'},
+    {sel: '.sidebar a[href$="/request-service"]', title: 'Request a Service 🛠️', text: 'Need something fixed or built? Start a request here and Dees takes it from there.'},
+    {sel: '.sidebar a[href$="/notifications"]', title: 'Notifications 🔔', text: 'A green number shows up here whenever Dees or your artisan replies.'},
+    {sel: '.help-icon-btn, .sidebar a[href$="/contact-support"]', title: 'Talk to Dees 💬', text: 'Tap here any time to chat directly, with photos and files.'},
     {sel: '.bottom-tabs button', title: 'More ⚙️', text: 'Your cart, measurements, notifications, settings and everything else live in this menu.'},
     {sel: '.sidebar a[href$="/settings"]', title: 'Settings ⚙️', text: 'Change your profile, theme and dark mode here.'}
   ];
@@ -2678,7 +2726,7 @@ window.startAndyTour = function() {
 
   var steps = [];
   defs.forEach(function(d) { var el = visible(d.sel); if (el) steps.push({el: el, title: d.title, text: d.text}); });
-  steps.push({el: null, title: "You're all set 🎉", text: 'Welcome to the family. Go ahead and explore ANDY.'});
+  steps.push({el: null, title: "You're all set 🎉", text: 'Welcome to the family. Go ahead and explore DEES.'});
 
   var block = document.createElement('div'); block.className = 'tour-block';
   var spot = document.createElement('div'); spot.className = 'tour-spot';
@@ -2809,9 +2857,9 @@ window.startAndyTour = function() {
     btn.textContent = 'Check again'; btn.dataset.mode = 'recheck'; btn.disabled = false; allowSkip(); openGate();
   }
   function showIOS() {
-    titleEl.textContent = 'Add Andy to your Home Screen';
-    textEl.textContent = 'On iPhone, notifications only work once Andy is added to your Home Screen.';
-    setSteps(['Tap the Share button in Safari.', 'Choose Add to Home Screen.', 'Open Andy from your Home Screen and log in again.']);
+    titleEl.textContent = 'Add Dees to your Home Screen';
+    textEl.textContent = 'On iPhone, notifications only work once Dees is added to your Home Screen.';
+    setSteps(['Tap the Share button in Safari.', 'Choose Add to Home Screen.', 'Open Dees from your Home Screen and log in again.']);
     btn.style.display = 'none'; allowSkip(); openGate();
   }
   function turnOn() {
@@ -2881,7 +2929,7 @@ window.startAndyTour = function() {
     <div id="signupForm">
       <h3 class="modal-headline">Let's get you set up 👋</h3>
       {% for c, m in get_flashed_messages(with_categories=true) %}{% if c == 'signup_error' %}<div class="auth-err" role="alert">{{ m }}</div>{% endif %}{% endfor %}
-      <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">A free account is all it takes to request a service, chat with Andy, and start browsing.</p>
+      <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">A free account is all it takes to request a service, chat with Dees, and start browsing.</p>
       <form class="auth-form" method="POST" action="{{ url_for('signup_customer') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="name" placeholder="Full name" autocomplete="name" required>
         <input type="email" name="email" placeholder="Email address" autocomplete="email" required>
@@ -2908,7 +2956,7 @@ window.startAndyTour = function() {
         <a href="{{ url_for('forgot_password') }}" style="color:var(--text-muted);">Forgot your password?</a>
       </p>
       <p style="font-size:12px;text-align:center;margin-top:4px;color:var(--text-muted);">
-        New to Andy? <a href="#" style="color:var(--accent);font-weight:600;" onclick="showStep('signupForm')">Create an account</a>
+        New to Dees? <a href="#" style="color:var(--accent);font-weight:600;" onclick="showStep('signupForm')">Create an account</a>
       </p>
     </div>
 
@@ -2994,27 +3042,76 @@ MORE_TEMPLATES_1 = {
   </div>
 </div>
 
-{% if todays_fact %}
-<section class="lp-section" id="todays-fact" style="padding-bottom:0;">
-  <a href="{{ url_for('feed') }}#fact-{{ todays_fact.id }}" class="info-card reveal" style="display:block;text-decoration:none;color:inherit;">
-    <span class="lp-eyebrow">📰 Today's aluminium fact</span>
-    <div style="display:flex;gap:14px;align-items:flex-start;margin-top:8px;">
-      {% if todays_fact.image %}<img src="{{ todays_fact.image|photo_url('feed') }}" alt="" loading="lazy" style="width:96px;height:96px;object-fit:cover;border-radius:12px;flex:none;">{% endif %}
-      <div style="font-size:16px;line-height:1.55;">{{ todays_fact.body[:220] }}{% if todays_fact.body|length > 220 %}…{% endif %}
-        <div style="margin-top:8px;font-size:13px;color:var(--accent);font-weight:600;">💬 {{ todays_fact.comment_count }} · Read more and ask a question →</div></div>
-    </div>
-  </a>
+{% macro pcard(p, tag='h3') %}
+    <article class="hc-card">
+      {% if p.image_filename %}{% set pu = p.image_filename|photo_url("products") %}
+      <div class="pimg" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ p.name }}" loading="lazy"></div>
+      {% else %}<div class="pimg pimg-art">{{ category_graphic(p.category)|safe }}</div>{% endif %}
+      <div class="hc-body">
+        <div class="pcat">{{ p.category }}</div>
+        <h3 class="hc-name">{{ p.name }}</h3>
+        {% if p.description %}<p class="hc-desc">{{ p.description[:90] }}{% if p.description|length > 90 %}…{% endif %}</p>{% endif %}
+        <div class="hc-price">{% if p.price > 0 %}<small>From</small> ₦{{ "{:,}".format(p.price) }}{% else %}Price on request{% endif %}</div>
+        {% if user and user.role == 'customer' %}<form method="POST" action="{{ url_for('ask_about_product', product_id=p.id) }}" class="hc-askf"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline hc-ask" type="submit">Ask about this product</button></form><a class="btn btn-purple hc-order" href="{{ url_for('quote_request', product_id=p.id) }}">Explore &amp; Order</a>
+        {% elif not user %}<button class="btn btn-outline hc-ask" type="button" onclick="document.getElementById('authModal').classList.add('open')">Ask about this product</button><button class="btn btn-purple hc-order" type="button" onclick="document.getElementById('authModal').classList.add('open')">Explore &amp; Order</button>
+        {% else %}<a class="btn btn-purple hc-order" href="{{ url_for('catalog', cat=p.category) }}">View</a>{% endif %}
+      </div>
+    </article>
+{% endmacro %}
+{% if featured and catalog_enabled %}
+<section class="lp-section" id="catalogue" style="padding-bottom:0;">
+  <div class="lp-head reveal">
+    <span class="lp-eyebrow">Featured</span>
+    <h2 class="lp-title">See what you want. Choose what suits you.</h2>
+    <p class="hc-sub">Know what you are paying for, then order with confidence. Tap <b>Explore &amp; Order</b> and tell us the size, thickness, units, colour and glass colour.</p>
+  </div>
+  <div class="hc-grid">{% for p in featured %}{{ pcard(p) }}{% endfor %}</div>
+</section>
+
+{% set sr_cats = [] %}{% for c in ['Windows', 'Doors'] %}{% if showroom[c] %}{% set _ = sr_cats.append(c) %}{% endif %}{% endfor %}
+{% if sr_cats %}
+<section class="lp-section" id="showroom" style="padding-bottom:0;">
+  <div class="lp-head reveal">
+    <span class="lp-eyebrow">Showroom</span>
+    <h2 class="lp-title">Windows &amp; doors</h2>
+  </div>
+  <div class="sr-tabs" role="tablist">{% for c in sr_cats %}<button type="button" class="sr-tab{% if loop.first %} on{% endif %}" data-sr="{{ c }}" role="tab">{{ c }}</button>{% endfor %}</div>
+  {% for c in sr_cats %}<div class="hc-grid sr-pane" data-pane="{{ c }}"{% if not loop.first %} hidden{% endif %}>{% for p in showroom[c] %}{{ pcard(p) }}{% endfor %}</div>{% endfor %}
+  <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('catalog') }}">See the full catalogue →</a></div>
 </section>
 {% endif %}
+{% endif %}
+
+<section class="lp-section" id="consultation" style="padding-bottom:0;">
+  <div class="lp-head reveal">
+    <span class="lp-eyebrow">By consultation</span>
+    <h2 class="lp-title">Partitions &amp; curtain walls</h2>
+    <p class="lp-lead">These are designed around your space. We take measurements, discuss the design and give you an individual quotation.</p>
+  </div>
+  <div class="cs-grid">
+    {% for cat, blurb in [('Partitions', 'Office and home partitions planned to your layout.'), ('Curtain Walls', 'Glass and aluminium fronts planned to your building.')] %}
+    <article class="cs-card">
+      <div class="cs-gallery">
+        {% if partition_showcase[cat] %}{% for ph in partition_showcase[cat][:3] %}{% set pu = ph|photo_url("works") %}<div class="cs-ph" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ cat }}" loading="lazy"></div>{% endfor %}
+        {% else %}<div class="cs-ph cs-art">{{ category_graphic(cat)|safe }}</div>{% endif %}
+      </div>
+      <h3 class="hc-name" style="font-size:18px;">{{ cat }}</h3>
+      <p class="hc-desc">{{ blurb }}</p>
+      {% if user and user.role == 'customer' %}<a class="btn btn-purple hc-order" href="{{ url_for('request_service', category=cat) }}">Contact for Consultation</a>
+      {% elif not user %}<button class="btn btn-purple hc-order" type="button" onclick="document.getElementById('authModal').classList.add('open')">Contact for Consultation</button>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
 
 <section class="lp-section" id="services">
   <div class="lp-head reveal">
-    <span class="lp-eyebrow">Services</span>
-    <h2 class="lp-title">What Andy offers</h2>
+    <span class="lp-eyebrow">All services</span>
+    <h2 class="lp-title">What Dees offers</h2>
     <p class="lp-lead">{% if site.what_offers %}{{ site.what_offers }}{% else %}Aluminum (alloy) windows, doors, partitions, curtain walls and maintenance, made and fitted by our own artisans.{% endif %}</p>
   </div>
   {% set req_href = url_for('request_service') if (user and user.role == 'customer') else ('#' if (not user or not catalog_enabled) else url_for('catalog')) %}
-  <div class="carousel carousel-cards" data-carousel role="region" aria-roledescription="carousel" aria-label="Andy services">
+  <div class="carousel carousel-cards" data-carousel role="region" aria-roledescription="carousel" aria-label="Dees services">
     <div class="carousel-track" tabindex="0">
       <a class="svc-card" href="{{ url_for("services") }}#windows">
         <div class="svc-art svc-art-1"><svg viewBox="0 0 400 300" class="svc-svg" role="img" aria-label="3D aluminum sliding window"><defs>
@@ -3088,45 +3185,52 @@ MORE_TEMPLATES_1 = {
   </div>
   <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('services') }}">Explore all services →</a></div>
 
-  {% if featured and catalog_enabled %}
-  <div class="lp-subhead reveal"><h3>From the catalogue</h3><a href="{{ url_for('catalog') }}">View all →</a></div>
-  <div class="carousel carousel-mini" data-carousel role="region" aria-roledescription="carousel" aria-label="Featured products">
-    <div class="carousel-track" tabindex="0">
-      {% for p in featured %}
-      <a class="pcard-mini" href="{{ url_for('catalog', cat=p.category) }}">
-        {% if p.image_filename %}{% set pu = p.image_filename|photo_url("products") %}
-        <div class="pimg" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ p.name }}" loading="lazy"></div>
-        {% else %}<div class="pimg pimg-art">{{ category_graphic(p.category)|safe }}</div>{% endif %}
-        <div class="pm-name">{{ p.name }}</div>
-        <div class="pm-price">{% if p.price > 0 %}₦{{ "{:,}".format(p.price) }}{% else %}Ask for a quote{% endif %}</div>
-      </a>
-      {% endfor %}
-    </div>
-    <button class="carousel-btn prev" type="button" aria-label="Previous product">‹</button>
-    <button class="carousel-btn next" type="button" aria-label="Next product">›</button>
+</section>
+
+<section class="lp-section" id="why-andy">
+  <div class="lp-head reveal"><span class="lp-eyebrow">Why Dees</span><h2 class="lp-title">Why choose Dees</h2></div>
+  <div class="why-grid">
+    <div class="why-item reveal" style="--d:0ms"><span class="why-ico">🧰</span><div><h3>Our own artisans</h3><p>Aluminum (alloy) fabricators who work as Dees staff.</p></div></div>
+    <div class="why-item reveal" style="--d:80ms"><span class="why-ico">💬</span><div><h3>One place for the job</h3><p>Request, chat with Dees and follow the status in the app.</p></div></div>
+    <div class="why-item reveal" style="--d:160ms"><span class="why-ico">🔒</span><div><h3>Pay Dees, not the artisan</h3><p>Your artisan is paid after the job is done.</p></div></div>
+    <div class="why-item reveal" style="--d:240ms"><span class="why-ico">📸</span><div><h3>See finished work</h3><p>Browse photos and videos of completed jobs, with reviews.</p></div></div>
   </div>
-  {% endif %}
 </section>
 
 <section class="lp-section" id="how-it-works">
   <div class="lp-head reveal"><span class="lp-eyebrow">How it works</span><h2 class="lp-title">Three simple steps</h2></div>
   <ol class="steps3">
-    <li class="step3 reveal" style="--d:0ms"><span class="step3-num">1</span><div><h3>Request a service</h3><p>Tell Andy what you need. Add photos or files if they help.</p></div></li>
-    <li class="step3 reveal" style="--d:100ms"><span class="step3-num">2</span><div><h3>Get connected</h3><p>Andy assigns one of its artisans to your job and agrees the details with you in chat.</p></div></li>
-    <li class="step3 reveal" style="--d:200ms"><span class="step3-num">3</span><div><h3>Arrange the work</h3><p>Confirm the plan and pay Andy. Your artisan does the job and is paid after it is done.</p></div></li>
+    <li class="step3 reveal" style="--d:0ms"><span class="step3-num">1</span><div><h3>Choose or request</h3><p>Pick a product, or tell us what you need. Add photos or files if they help.</p></div></li>
+    <li class="step3 reveal" style="--d:100ms"><span class="step3-num">2</span><div><h3>Get connected</h3><p>Dees assigns one of its artisans to your job and agrees the details with you in chat.</p></div></li>
+    <li class="step3 reveal" style="--d:200ms"><span class="step3-num">3</span><div><h3>Arrange the work</h3><p>Confirm the plan and pay Dees. Your artisan does the job and is paid after it is done.</p></div></li>
   </ol>
   <p class="steps-note reveal">Larger projects can be directed to EAS where appropriate.</p>
 </section>
 
-<section class="lp-section" id="why-andy">
-  <div class="lp-head reveal"><span class="lp-eyebrow">Why Andy</span><h2 class="lp-title">Why choose Andy</h2></div>
-  <div class="why-grid">
-    <div class="why-item reveal" style="--d:0ms"><span class="why-ico">🧰</span><div><h3>Our own artisans</h3><p>Aluminum (alloy) fabricators who work as Andy staff.</p></div></div>
-    <div class="why-item reveal" style="--d:80ms"><span class="why-ico">💬</span><div><h3>One place for the job</h3><p>Request, chat with Andy and follow the status in the app.</p></div></div>
-    <div class="why-item reveal" style="--d:160ms"><span class="why-ico">🔒</span><div><h3>Pay Andy, not the artisan</h3><p>Your artisan is paid after the job is done.</p></div></div>
-    <div class="why-item reveal" style="--d:240ms"><span class="why-ico">📸</span><div><h3>See finished work</h3><p>Browse photos and videos of completed jobs, with reviews.</p></div></div>
+<section class="lp-section" id="trust">
+  <div class="lp-head reveal">
+    <span class="lp-eyebrow">Built to Trust</span>
+    <h2 class="lp-title">Real jobs. Real photos.</h2>
+    <p class="lp-lead">See finished work, agree the final price in chat before we start, and pay Dees, never the artisan.</p>
   </div>
+  {% if recent_works %}
+  <div class="tr-strip">{% for w in recent_works[:6] if w.photo %}{% set pu = w.photo|photo_url("works") %}<a class="tr-ph" href="{{ url_for('works') }}" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ w.title }}" loading="lazy"></a>{% endfor %}</div>
+  {% endif %}
+  <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('works') }}">See our work →</a></div>
 </section>
+
+{% if todays_fact %}
+<section class="lp-section" id="todays-fact" style="padding-bottom:0;">
+  <a href="{{ url_for('feed') }}#fact-{{ todays_fact.id }}" class="info-card reveal" style="display:block;text-decoration:none;color:inherit;">
+    <span class="lp-eyebrow">📰 Today's aluminium fact</span>
+    <div style="display:flex;gap:14px;align-items:flex-start;margin-top:8px;">
+      {% if todays_fact.image %}<img src="{{ todays_fact.image|photo_url('feed') }}" alt="" loading="lazy" style="width:96px;height:96px;object-fit:cover;border-radius:12px;flex:none;">{% endif %}
+      <div style="font-size:16px;line-height:1.55;">{{ todays_fact.body[:220] }}{% if todays_fact.body|length > 220 %}…{% endif %}
+        <div style="margin-top:8px;font-size:13px;color:var(--accent);font-weight:600;">💬 {{ todays_fact.comment_count }} · Read more and ask a question →</div></div>
+    </div>
+  </a>
+</section>
+{% endif %}
 
 <section class="lp-section" id="about">
   {% include "_about_section.html" %}
@@ -3135,7 +3239,7 @@ MORE_TEMPLATES_1 = {
 <section class="lp-section" id="contact">
   <div class="lp-contact reveal">
     <h2 class="lp-title">Ready to get started?</h2>
-    <p class="lp-lead">Tell Andy what you need and we will take it from there.</p>
+    <p class="lp-lead">Tell Dees what you need and we will take it from there.</p>
     {% if not user %}
     <div class="lp-cta-row">
       <button class="btn btn-purple" onclick="document.getElementById('authModal').classList.add('open')">Request a Service</button>
@@ -3163,18 +3267,18 @@ MORE_TEMPLATES_1 = {
   <div class="about-text">
     <div class="lp-head reveal">
       <span class="lp-eyebrow">About</span>
-      <h2 class="lp-title">About Andy</h2>
-      <p class="lp-lead">{% if site.about_text %}{{ site.about_text }}{% else %}Andy is an aluminum (alloy) service company. We make it easy to get windows, doors, partitions and curtain walls made, fitted and repaired by our own team of artisans.{% endif %}</p>
+      <h2 class="lp-title">About Dees</h2>
+      <p class="lp-lead">{% if site.about_text %}{{ site.about_text }}{% else %}Dees is an aluminum (alloy) service company. We make it easy to get windows, doors, partitions and curtain walls made, fitted and repaired by our own team of artisans.{% endif %}</p>
     </div>
     <div class="about-points">
       <div class="about-point reveal" style="--d:0ms"><span class="ap-ico">🎯</span><div><h3>Our purpose</h3><p>To make aluminum work simple: one place to ask, agree and follow the job.</p></div></div>
-      <div class="about-point reveal" style="--d:80ms"><span class="ap-ico">🧩</span><div><h3>The problem we solve</h3><p>Finding a reliable fabricator, agreeing a clear price and knowing how the job is going can be hard. Andy keeps it all in one chat.</p></div></div>
+      <div class="about-point reveal" style="--d:80ms"><span class="ap-ico">🧩</span><div><h3>The problem we solve</h3><p>Finding a reliable fabricator, agreeing a clear price and knowing how the job is going can be hard. Dees keeps it all in one chat.</p></div></div>
     </div>
     <a class="btn btn-outline about-link" href="{{ url_for('works') }}">See our work →</a>
   </div>
 
   <div class="about-media reveal">
-    <div class="carousel carousel-hero" data-carousel role="region" aria-roledescription="carousel" aria-label="Andy at work">
+    <div class="carousel carousel-hero" data-carousel role="region" aria-roledescription="carousel" aria-label="Dees at work">
       <div class="carousel-track" tabindex="0">
         {% for sl in about_slides %}
         <figure class="slide" role="group" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ about_slides|length }}">
@@ -3200,14 +3304,14 @@ MORE_TEMPLATES_1 = {
 ''',
 
 "request_service.html": '''{% extends "base.html" %}
-{% block title %}Request a Service | ANDY{% endblock %}
+{% block title %}Request a Service | DEES{% endblock %}
 {% block content %}
 <div class="rq-chat" id="rq">
   <div class="rq-head">
     <div class="rq-avatar" aria-hidden="true">A</div>
-    <div><div class="rq-name">Andy</div><div class="rq-status"><span class="rq-dot"></span>Service desk</div></div>
+    <div><div class="rq-name">Dees</div><div class="rq-status"><span class="rq-dot"></span>Service desk</div></div>
   </div>
-  <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Conversation with Andy"></div>
+  <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Conversation with Dees"></div>
   <div class="rq-quick" id="rqQuick"></div>
   <form class="rq-composer" id="rqComposer" autocomplete="off">
     <button type="button" class="rq-attach" id="rqAttach" aria-label="Attach photos or files" disabled>📎</button>
@@ -3270,7 +3374,7 @@ MORE_TEMPLATES_1 = {
 
   function askCategory() {
     st.step = 'category';
-    say('Hi ' + esc(FIRST) + ' 👋 I\\'m Andy. What can we help you with today?', function() {
+    say('Hi ' + esc(FIRST) + ' 👋 I\\'m Dees. What can we help you with today?', function() {
       setQuick(CHIPS.map(function(c) { return { label: c.label, fn: function() { pick(c.value, c.label); } }; }));
     });
   }
@@ -3351,7 +3455,7 @@ MORE_TEMPLATES_1 = {
 
   if (PRE) {
     st.category = PRE; st.label = PRE_LABEL;
-    say('Hi ' + esc(FIRST) + ' 👋 I\\'m Andy. I see you\\'re interested in <b>' + esc(PRE_LABEL) + '</b>.', function() { askDetails(false); });
+    say('Hi ' + esc(FIRST) + ' 👋 I\\'m Dees. I see you\\'re interested in <b>' + esc(PRE_LABEL) + '</b>.', function() { askDetails(false); });
   } else { askCategory(); }
 })();
 </script>
@@ -3404,9 +3508,9 @@ MORE_TEMPLATES_1 = {
     Account name: <b>{{ BANK_ACCOUNT_NAME }}</b><br>
     Account number: <b>{{ BANK_ACCOUNT_NUMBER }}</b> ({{ BANK_NAME }})<br>
     Reference: <b>ANDY-{{ job.id }}</b><br>
-    <span style="color:var(--text-muted);font-size:13px;">We will be using Paystack or OPay Cashier callback payments for a faster and safer request. Until then, transfer the exact amount and tap the button below. Pay Andy only, never the artisan.</span>
+    <span style="color:var(--text-muted);font-size:13px;">We will be using Paystack or OPay Cashier callback payments for a faster and safer request. Until then, transfer the exact amount and tap the button below. Pay Dees only, never the artisan.</span>
     {% if job.transfer_claimed %}
-      <div style="margin-top:8px;"><b>⏳ Waiting for Andy to confirm your transfer.</b></div>
+      <div style="margin-top:8px;"><b>⏳ Waiting for Dees to confirm your transfer.</b></div>
     {% else %}
       <form method="POST" action="{{ url_for('claim_transfer', job_id=job.id) }}" style="margin-top:10px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-gold" type="submit" style="width:100%;">I have paid ₦{{ "{:,}".format(job.amount) }}</button>
@@ -3504,17 +3608,17 @@ MORE_TEMPLATES_1 = {
 
 {% if job.category not in ('General Support', 'Feedback', 'Bug Report') and job.status in ('submitted', 'assigned', 'in_progress') %}
   {% if is_customer_view %}
-  <div class="info-card pay-note">💳 <b>Pay Andy only.</b> Never pay the artisan directly. Your artisan is paid by Andy after the job is done.</div>
+  <div class="info-card pay-note">💳 <b>Pay Dees only.</b> Never pay the artisan directly. Your artisan is paid by Dees after the job is done.</div>
   {% elif user.role == 'artisan' %}
-  <div class="info-card pay-note">💳 Andy pays you after the job is complete. Do not ask for or accept payment from the client.</div>
+  <div class="info-card pay-note">💳 Dees pays you after the job is complete. Do not ask for or accept payment from the client.</div>
   {% endif %}
 {% endif %}
 {% if is_customer_view and job.status in ('submitted', 'assigned', 'in_progress') and job.category not in ('General Support', 'Feedback', 'Bug Report') %}
   {% if job.cancel_requested %}
-  <div class="info-card" style="margin-bottom:16px;font-size:14px;">⏳ Your cancellation request is with Andy. We will reply here.</div>
+  <div class="info-card" style="margin-bottom:16px;font-size:14px;">⏳ Your cancellation request is with Dees. We will reply here.</div>
   {% else %}
   {% set needs_review = job.status == 'in_progress' or job.transfer_claimed %}
-  <form method="POST" action="{{ url_for('cancel_job', job_id=job.id) }}" style="margin-bottom:16px;" onsubmit="return confirm('{{ 'Ask Andy to cancel this job?' if needs_review else 'Cancel this request?' }}');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <form method="POST" action="{{ url_for('cancel_job', job_id=job.id) }}" style="margin-bottom:16px;" onsubmit="return confirm('{{ 'Ask Dees to cancel this job?' if needs_review else 'Cancel this request?' }}');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="text" name="reason" maxlength="300" placeholder="Reason (optional)" style="width:100%;margin-bottom:8px;">
     <button class="btn btn-outline" type="submit" style="width:100%;">{{ 'Request cancellation' if needs_review else 'Cancel this request' }}</button>
   </form>
@@ -3541,7 +3645,7 @@ MORE_TEMPLATES_1 = {
       </select>
       <label style="font-size:12px;color:var(--text-muted);">Track</label>
       <select name="track">
-        <option value="standard" {{ 'selected' if job.track == 'standard' }}>Standard Andy Job</option>
+        <option value="standard" {{ 'selected' if job.track == 'standard' }}>Standard Dees Job</option>
         <option value="eas" {{ 'selected' if job.track == 'eas' }}>Large Project → EAS</option>
       </select>
       <label style="font-size:12px;color:var(--text-muted);">Status</label>
@@ -3962,7 +4066,7 @@ function filterChats() {
 {% block content %}
 
 <div class="section-title">📚 Upload Learning Center Content</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Posted as "Andy Team" — visible to everyone in the Learning Center.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Posted as "Dees Team" — visible to everyone in the Learning Center.</p>
 
 <div class="section">
   <div class="section-title" style="font-size:14px;">Upload a how-to clip (free)</div>
@@ -4053,9 +4157,9 @@ function filterChats() {
   <form method="POST" action="{{ url_for('admin_site') }}" class="auth-form" style="max-width:520px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label style="font-size:12px;color:var(--text-muted);">Tagline (shown in the hero)</label>
     <input type="text" name="tagline" value="{{ site.tagline }}" required>
-    <label style="font-size:12px;color:var(--text-muted);">"What Andy Offers" text</label>
+    <label style="font-size:12px;color:var(--text-muted);">"What Dees Offers" text</label>
     <textarea name="what_offers" rows="4">{{ site.what_offers }}</textarea>
-    <label style="font-size:12px;color:var(--text-muted);">About Andy text</label>
+    <label style="font-size:12px;color:var(--text-muted);">About Dees text</label>
     <textarea name="about_text" rows="5">{{ site.about_text }}</textarea>
     <button class="btn btn-purple" type="submit">Save</button>
   </form>
@@ -4217,7 +4321,7 @@ MORE_TEMPLATES_3 = {
     <button type="button" class="like-btn {{ 'liked' if s.liked }}" data-url="{{ url_for('social_like', kind=kind, item_id=item_id) }}" aria-label="Like"><span class="like-icon">{{ '♥' if s.liked else '♡' }}</span> <span class="like-count">{{ s.likes }}</span></button>
     <button type="button" class="rev-toggle" style="flex:1;min-width:0;" onclick="var p=this.parentNode.nextElementSibling;p.hidden=!p.hidden;">
       {% if s.rating_count %}<span class="rev-stars">{{ '★' * (s.avg|round|int) }}{{ '☆' * (5 - (s.avg|round|int)) }}</span> <b>{{ '%.1f'|format(s.avg) }}</b> ({{ s.rating_count }}){% else %}<span class="rev-stars">☆☆☆☆☆</span> No ratings yet{% endif %}
-      · 💬 {{ s.comments|length }} <span class="rev-cta">Rate or ask</span>
+      · 💬 {{ s.comments|length }} <span class="rev-cta">{{ 'Rate this product' if kind == 'product' else 'Rate or ask' }}</span>
     </button>
   </div>
   <div class="rev-panel" hidden>
@@ -4262,12 +4366,12 @@ MORE_TEMPLATES_3 = {
 <div class="cat-head">
   <div>
     <div class="section-title" style="margin-bottom:4px;">🛒 Product Catalogue</div>
-    <p class="cat-sub">Browse our windows and doors, choose one, and tell us the details. Andy confirms your final price and transport.</p>
+    <p class="cat-sub">Browse our windows and doors, choose one, and tell us the details. Dees confirms your final price and transport.</p>
   </div>
   {% if user and user.role == 'customer' %}<a class="cat-cart" href="{{ url_for('cart') }}">🧺 My cart</a>{% endif %}
 </div>
 
-<p class="price-note">Prices shown are standard starting prices. Your final price depends on the colour, size, thickness, glass, burglary protection and where it is delivered, and is confirmed by Andy after you send your details.</p>
+<p class="price-note">Prices shown are standard starting prices. Your final price depends on the colour, size, thickness, glass, burglary protection and where it is delivered, and is confirmed by Dees after you send your details.</p>
 
 <div class="cat-filter-row" role="navigation" aria-label="Product categories">
   <a href="{{ url_for('catalog') }}" class="cat-filter {{ 'active' if not active_cat }}">All <span>{{ total_products }}</span></a>
@@ -4301,8 +4405,10 @@ MORE_TEMPLATES_3 = {
           </div>
         {% endif %}
         {{ social_block('product', p.id, social[p.id], user, 'Ask about this product…') }}
-        {% if user and user.role == 'customer' %}<a class="btn btn-purple pform-login" style="text-align:center;" href="{{ url_for('quote_request', product_id=p.id) }}">Choose and request</a>
-        {% elif not user %}<button class="btn btn-purple pform-login" type="button" onclick="document.getElementById('authModal').classList.add('open')">Log in to request</button>{% endif %}
+        {% if user and user.role == 'customer' %}<form method="POST" action="{{ url_for('ask_about_product', product_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline pform-login" type="submit">Ask about this product</button></form>
+        <a class="btn btn-purple pform-login" style="text-align:center;" href="{{ url_for('quote_request', product_id=p.id) }}">Choose and request</a>
+        {% elif not user %}<button class="btn btn-outline pform-login" type="button" onclick="document.getElementById('authModal').classList.add('open')">Ask about this product</button>
+        <button class="btn btn-purple pform-login" type="button" onclick="document.getElementById('authModal').classList.add('open')">Log in to request</button>{% endif %}
       </div>
     </article>
   {% endfor %}
@@ -4413,8 +4519,11 @@ MORE_TEMPLATES_3 = {
         <div class="video-info">
           <div class="video-title">{{ p.name }}</div>
           <div style="font-size:11px;color:var(--text-muted);">{{ p.category }} · ₦{{ "{:,}".format(p.price) }}{% if p.colour %} · {{ p.colour }}{% endif %}{% if p.style %} · {{ p.style }}{% endif %}</div>
-          <details class="cp-edit"><summary>Edit photo, price and colours</summary>
+          <details class="cp-edit"><summary>Edit this product</summary>
             <form method="POST" action="{{ url_for('update_product', product_id=p.id) }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="text" name="name" value="{{ p.name }}" maxlength="120" placeholder="Product name" required aria-label="Product name">
+              <select name="category" aria-label="Category">{% for c in categories %}<option {{ 'selected' if c == p.category }}>{{ c }}</option>{% endfor %}</select>
+              <textarea name="description" rows="3" maxlength="600" placeholder="Description (frame colour, glass colour)" aria-label="Description">{{ p.description or '' }}</textarea>
               <label style="font-size:12px;color:var(--text-muted);">Replace photo (optional)</label>
               <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp">
               <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white, sharpened)</label>
@@ -4489,7 +4598,7 @@ MORE_TEMPLATES_3 = {
 "admin_works.html": '''{% extends "base.html" %}
 {% block content %}
 <div class="section-title">📸 Upload Our Work</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Show clients the windows and doors you have finished. Everything here appears on the public <b>Our Work</b> page as ANDY's work.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Show clients the windows and doors you have finished. Everything here appears on the public <b>Our Work</b> page as DEES's work.</p>
 
 <div class="settings-card">
   <div class="settings-card-title">Upload a finished job</div>
@@ -4542,7 +4651,7 @@ MORE_TEMPLATES_3 = {
 "artisan_work.html": '''{% extends "base.html" %}
 {% block content %}
 <div class="section-title">📸 My Completed Work</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Upload photos of jobs you have finished. Andy checks each one first. Approved work appears on the public Our Work page as ANDY's work.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Upload photos of jobs you have finished. Dees checks each one first. Approved work appears on the public Our Work page as DEES's work.</p>
 
 <div class="settings-card">
   <div class="settings-card-title">Add a finished job</div>
@@ -4553,7 +4662,7 @@ MORE_TEMPLATES_3 = {
     <input type="file" name="photos" accept="{{ '.jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v' if VIDEOS_ENABLED else '.jpg,.jpeg,.png,.webp' }}" multiple required data-maxmb="95">
     <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on photos</label>
     <p style="font-size:12px;color:var(--text-muted);">Up to 8 photos or videos (videos keep their sound, under 95 MB each). Do not show client names or phone numbers.</p>
-    <button class="btn btn-purple" type="submit">Send to Andy for review</button>
+    <button class="btn btn-purple" type="submit">Send to Dees for review</button>
   </form>
 </div>
 
@@ -4562,7 +4671,7 @@ MORE_TEMPLATES_3 = {
   <div class="feed-post">
     <div class="job-title" style="margin-bottom:6px;">{{ w.title }}
       <span class="work-status work-status-{{ w.status }}">{{ {'pending':'⏳ Waiting for review','approved':'✅ Live','rejected':'❌ Not approved'}[w.status] }}</span></div>
-    {% if w.status == 'rejected' and w.reject_reason %}<div class="feed-post-caption" style="color:#ef4444;">Andy says: {{ w.reject_reason }}</div>{% endif %}
+    {% if w.status == 'rejected' and w.reject_reason %}<div class="feed-post-caption" style="color:#ef4444;">Dees says: {{ w.reject_reason }}</div>{% endif %}
     {% if w.photos %}<div class="gal {{ 'single' if w.photos|length == 1 }}">{% for ph in w.photos %}{% set pu = ph.filename|photo_url("works") %}{% if ph.kind == 'video' %}<video class="gal-video" src="{{ pu }}#t=0.1" controls playsinline preload="metadata"></video>{% else %}<img src="{{ pu }}" alt="{{ w.title }}" loading="lazy" data-lightbox="mw{{ w.id }}" data-full="{{ pu }}" data-caption="{{ w.title }}">{% endif %}{% endfor %}</div>{% endif %}
     {% if w.status != 'approved' %}
       <form method="POST" style="margin-top:10px;" onsubmit="return confirm('Remove this submission?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -4579,30 +4688,30 @@ MORE_TEMPLATES_3 = {
 "terms.html": '''{% extends "base.html" %}
 {% block content %}
 <div class="legal">
-  <h1>Andy Terms &amp; Conditions</h1>
+  <h1>Dees Terms &amp; Conditions</h1>
   <div class="legal-date">Effective date: 24 October 2026</div>
 
-  <p>Welcome to Andy, a platform designed to connect clients with service providers for aluminum fabrication, window and door installation, repairs, and other related services.</p>
-  <p>By accessing or using Andy, you agree to these Terms and Conditions. Please read them carefully before using the platform.</p>
+  <p>Welcome to Dees, a platform designed to connect clients with service providers for aluminum fabrication, window and door installation, repairs, and other related services.</p>
+  <p>By accessing or using Dees, you agree to these Terms and Conditions. Please read them carefully before using the platform.</p>
 
-  <h2>1. About Andy</h2>
-  <p>Andy is an aluminum service platform. Andy is starting with its own team of artisans: aluminum fabricators, also known as alloy artisans, who work as Andy's staff. When you send a service request, Andy assigns one of its artisans to your job and provides in-app chat, job coordination and related tools.</p>
-  <p>In future, Andy may also connect clients with other approved service providers. If that happens, these Terms or the relevant job details will say so.</p>
+  <h2>1. About Dees</h2>
+  <p>Dees is an aluminum service platform. Dees is starting with its own team of artisans: aluminum fabricators, also known as alloy artisans, who work as Dees's staff. When you send a service request, Dees assigns one of its artisans to your job and provides in-app chat, job coordination and related tools.</p>
+  <p>In future, Dees may also connect clients with other approved service providers. If that happens, these Terms or the relevant job details will say so.</p>
 
   <h2>2. Eligibility and Account Registration</h2>
-  <p>To use Andy, you must be at least 18 years old and you agree to:</p>
+  <p>To use Dees, you must be at least 18 years old and you agree to:</p>
   <ul>
     <li>Provide accurate and truthful information when creating an account.</li>
     <li>Keep your login credentials secure.</li>
     <li>Use your account only for lawful purposes.</li>
     <li>Update your information when necessary.</li>
-    <li>Notify Andy if you suspect unauthorized access to your account.</li>
+    <li>Notify Dees if you suspect unauthorized access to your account.</li>
   </ul>
   <p>You must not impersonate another person, create accounts using false identities, or use the platform to deceive other users.</p>
-  <p>Andy reserves the right to restrict or suspend accounts involved in suspected fraud, abuse, or violations of these Terms, subject to applicable law.</p>
+  <p>Dees reserves the right to restrict or suspend accounts involved in suspected fraud, abuse, or violations of these Terms, subject to applicable law.</p>
 
   <h2>3. Client Responsibilities</h2>
-  <p>Clients using Andy agree to:</p>
+  <p>Clients using Dees agree to:</p>
   <ul>
     <li>Provide accurate descriptions of the services they require.</li>
     <li>Supply correct contact details and relevant job information.</li>
@@ -4613,10 +4722,10 @@ MORE_TEMPLATES_3 = {
     <li>Ensure that the work location is reasonably safe for the service provider.</li>
   </ul>
   <p>Clients should inspect completed work and communicate any concerns promptly.</p>
-  <p>Clients must not use Andy to request illegal services, harass workers, or engage in fraudulent activities.</p>
+  <p>Clients must not use Dees to request illegal services, harass workers, or engage in fraudulent activities.</p>
 
   <h2>4. Service Provider Responsibilities</h2>
-  <p>Service providers (also called artisans) are Andy's staff and join Andy by invitation. Service providers using Andy agree to:</p>
+  <p>Service providers (also called artisans) are Dees's staff and join Dees by invitation. Service providers using Dees agree to:</p>
   <ul>
     <li>Provide accurate information about their identity, qualifications, experience, and services.</li>
     <li>Accept only jobs they are reasonably capable of completing.</li>
@@ -4627,13 +4736,13 @@ MORE_TEMPLATES_3 = {
     <li>Follow applicable safety requirements, building regulations, and other relevant laws.</li>
     <li>Notify clients promptly of delays, unexpected costs, or circumstances that may affect the job.</li>
     <li>Avoid misleading claims, fraudulent conduct, and unauthorized charges.</li>
-    <li>Never ask for or accept payment directly from a client. All payments go to Andy.</li>
+    <li>Never ask for or accept payment directly from a client. All payments go to Dees.</li>
   </ul>
   <p>Service providers must not claim qualifications, certifications, or experience they do not possess.</p>
 
   <h2>5. Service Requests and Agreements</h2>
-  <p>Submitting a service request through Andy does not automatically guarantee that a service provider will accept or be assigned to the job. Andy decides which service provider, if any, is assigned to a request. So that the job can be done, Andy may share your request details, photos, files and chat messages with the assigned service provider.</p>
-  <p>Before work begins, the client and Andy should clearly agree on:</p>
+  <p>Submitting a service request through Dees does not automatically guarantee that a service provider will accept or be assigned to the job. Dees decides which service provider, if any, is assigned to a request. So that the job can be done, Dees may share your request details, photos, files and chat messages with the assigned service provider.</p>
+  <p>Before work begins, the client and Dees should clearly agree on:</p>
   <ul>
     <li>The exact work to be performed.</li>
     <li>The total price or pricing method.</li>
@@ -4642,45 +4751,45 @@ MORE_TEMPLATES_3 = {
     <li>The expected start date and completion time.</li>
     <li>Any additional charges that may arise from changes to the original job.</li>
   </ul>
-  <p>Any change to the agreed scope of work should be communicated to Andy and accepted by the client before the additional work is carried out.</p>
-  <p>Andy may introduce additional job confirmation or tracking features as the platform develops.</p>
+  <p>Any change to the agreed scope of work should be communicated to Dees and accepted by the client before the additional work is carried out.</p>
+  <p>Dees may introduce additional job confirmation or tracking features as the platform develops.</p>
 
   <h2>6. Pricing and Payments</h2>
-  <p>Clients and Andy must ensure that the price and payment arrangements for a job are clearly understood before work begins.</p>
-  <p><b>All payments for jobs arranged through Andy must be made to Andy.</b> Clients must not pay service providers directly, and service providers must not ask for or accept payment directly from clients.</p>
-  <p>Andy pays the service provider after the job is completed. Where payment is made in the app, the agreed amount is held by Andy and released to the service provider when the job is marked complete. Where in-app payment is not available, Andy will share payment details in the job chat.</p>
-  <p>If Andy cancels a job that has already been paid for, Andy will return the amount to the client (to their wallet where the payment was made in the app). Phone numbers and similar contact details shared in chat may be hidden by the platform.</p>
+  <p>Clients and Dees must ensure that the price and payment arrangements for a job are clearly understood before work begins.</p>
+  <p><b>All payments for jobs arranged through Dees must be made to Dees.</b> Clients must not pay service providers directly, and service providers must not ask for or accept payment directly from clients.</p>
+  <p>Dees pays the service provider after the job is completed. Where payment is made in the app, the agreed amount is held by Dees and released to the service provider when the job is marked complete. Where in-app payment is not available, Dees will share payment details in the job chat.</p>
+  <p>If Dees cancels a job that has already been paid for, Dees will return the amount to the client (to their wallet where the payment was made in the app). Phone numbers and similar contact details shared in chat may be hidden by the platform.</p>
   <p>Clients must not knowingly withhold an agreed payment for properly completed work in violation of their agreement.</p>
-  <p>Any payment-related procedures introduced by Andy will be communicated to users through the relevant platform features or notices.</p>
+  <p>Any payment-related procedures introduced by Dees will be communicated to users through the relevant platform features or notices.</p>
 
   <h2>7. Quality of Work and Workmanship</h2>
   <p>Service providers are expected to perform work with reasonable care and skill consistent with the agreed service.</p>
   <p>For aluminum-related services, clients and service providers should agree in advance on relevant specifications, including measurements, materials, finishes, hardware, installation requirements, and other applicable details.</p>
-  <p><b>Measurements from the Andy tools are estimates only.</b> The Measure a Window tool and any photo-based measurement can be wrong. Always confirm the real size with a tape measure before anything is cut or fabricated.</p>
-  <p>Andy encourages both parties to document important specifications and approvals before fabrication or installation begins.</p>
-  <p>Andy may review complaints about service quality and take appropriate action against users who repeatedly engage in dishonest, unsafe, or unprofessional conduct.</p>
-  <p>Unless expressly agreed otherwise in writing, Andy does not automatically provide a separate written warranty beyond what is agreed for the job or required by law. Any warranty offered must be communicated clearly to the client.</p>
+  <p><b>Measurements from the Dees tools are estimates only.</b> The Measure a Window tool and any photo-based measurement can be wrong. Always confirm the real size with a tape measure before anything is cut or fabricated.</p>
+  <p>Dees encourages both parties to document important specifications and approvals before fabrication or installation begins.</p>
+  <p>Dees may review complaints about service quality and take appropriate action against users who repeatedly engage in dishonest, unsafe, or unprofessional conduct.</p>
+  <p>Unless expressly agreed otherwise in writing, Dees does not automatically provide a separate written warranty beyond what is agreed for the job or required by law. Any warranty offered must be communicated clearly to the client.</p>
 
-  <h2>8. Andy's Artisans</h2>
-  <p>The service providers who carry out jobs on Andy are Andy's own staff. They work on Andy's behalf, and Andy is responsible for the services they deliver as set out in these Terms and in applicable law.</p>
-  <p>Andy is starting with its own team of aluminum fabricators (alloy artisans). If Andy later works with independent service providers, it will make that clear on the platform.</p>
-  <p>Nothing in these Terms excludes any responsibility that Andy may have under applicable law.</p>
+  <h2>8. Dees's Artisans</h2>
+  <p>The service providers who carry out jobs on Dees are Dees's own staff. They work on Dees's behalf, and Dees is responsible for the services they deliver as set out in these Terms and in applicable law.</p>
+  <p>Dees is starting with its own team of aluminum fabricators (alloy artisans). If Dees later works with independent service providers, it will make that clear on the platform.</p>
+  <p>Nothing in these Terms excludes any responsibility that Dees may have under applicable law.</p>
 
   <h2>9. Safety and Property Protection</h2>
   <p>Clients and service providers must take reasonable precautions to protect people and property during service delivery.</p>
   <p>Service providers must use appropriate tools, equipment, and safety practices for their work. Clients should communicate relevant site hazards before work begins.</p>
   <p>Neither party should request or carry out work in a manner that creates an unreasonable risk of injury or property damage.</p>
-  <p>Any incident involving injury, theft, property damage, or serious misconduct should be reported to Andy promptly where relevant.</p>
+  <p>Any incident involving injury, theft, property damage, or serious misconduct should be reported to Dees promptly where relevant.</p>
 
   <h2>10. Cancellations and Job Changes</h2>
   <p>Clients and service providers should communicate cancellations, rescheduling requests, and changes to agreed job requirements as early as reasonably possible.</p>
-  <p>A client can cancel a request from the job page before it has been paid for. After payment, the client can request cancellation from the job page and Andy will review it and reply in the job chat. Andy may also cancel a job where necessary.</p>
+  <p>A client can cancel a request from the job page before it has been paid for. After payment, the client can request cancellation from the job page and Dees will review it and reply in the job chat. Dees may also cancel a job where necessary.</p>
   <p>Where a cancellation or change affects materials already purchased, work already completed, or other commitments, the parties should address those matters according to their existing agreement and applicable law.</p>
-  <p>Andy may establish additional cancellation and scheduling procedures as its services develop.</p>
+  <p>Dees may establish additional cancellation and scheduling procedures as its services develop.</p>
 
   <h2>11. Complaints and Dispute Resolution</h2>
   <p>If a disagreement arises between a client and a service provider, both parties are encouraged to communicate respectfully and attempt to resolve the issue directly.</p>
-  <p>Users may contact Andy through the in-app chat (Contact Andy), or through Feedback and Report a Bug, to report:</p>
+  <p>Users may contact Dees through the in-app chat (Contact Dees), or through Feedback and Report a Bug, to report:</p>
   <ul>
     <li>Poor service or alleged defective workmanship.</li>
     <li>Misrepresentation or suspected fraud.</li>
@@ -4689,83 +4798,83 @@ MORE_TEMPLATES_3 = {
     <li>Payment disputes.</li>
     <li>Safety concerns or property damage.</li>
   </ul>
-  <p>Andy may review available information, request supporting evidence, and communicate with the parties where appropriate. Depending on the circumstances, Andy may issue warnings, restrict accounts, suspend access, or remove users who violate platform rules.</p>
-  <p>Andy does not guarantee that every dispute can be resolved through its internal process. Users retain any rights available to them under applicable law.</p>
+  <p>Dees may review available information, request supporting evidence, and communicate with the parties where appropriate. Depending on the circumstances, Dees may issue warnings, restrict accounts, suspend access, or remove users who violate platform rules.</p>
+  <p>Dees does not guarantee that every dispute can be resolved through its internal process. Users retain any rights available to them under applicable law.</p>
 
   <h2>12. Prohibited Activities</h2>
   <p>Users must not:</p>
   <ul>
-    <li>Use Andy for fraudulent, unlawful, or deceptive activities.</li>
+    <li>Use Dees for fraudulent, unlawful, or deceptive activities.</li>
     <li>Submit false service requests.</li>
     <li>Provide fake identities, qualifications, or business details.</li>
     <li>Harass, threaten, discriminate against, or abuse other users.</li>
     <li>Manipulate reviews, ratings, likes, or feedback.</li>
-    <li>Pay, or ask for or accept payment, for an Andy job outside Andy.</li>
-    <li>Damage or attempt to compromise Andy's website, systems, or data.</li>
+    <li>Pay, or ask for or accept payment, for an Dees job outside Dees.</li>
+    <li>Damage or attempt to compromise Dees's website, systems, or data.</li>
     <li>Use the platform to distribute malicious software or conduct unauthorized access.</li>
     <li>Publish another person's confidential information without lawful authorization.</li>
     <li>Circumvent platform procedures for fraudulent purposes.</li>
   </ul>
-  <p>Andy may take appropriate action when these rules are violated.</p>
+  <p>Dees may take appropriate action when these rules are violated.</p>
 
   <h2>13. Reviews and Feedback</h2>
-  <p>Clients may be permitted to submit ratings, reviews, comments and likes about completed work shown on Andy. Reviews show the reviewer's first name and last initial.</p>
+  <p>Clients may be permitted to submit ratings, reviews, comments and likes about completed work shown on Dees. Reviews show the reviewer's first name and last initial.</p>
   <p>All reviews must be honest, relevant, and based on genuine experience. Users must not submit fabricated reviews, threaten others with false reviews, or manipulate ratings.</p>
-  <p>Andy reserves the right to moderate or remove content that violates platform rules or applicable law.</p>
+  <p>Dees reserves the right to moderate or remove content that violates platform rules or applicable law.</p>
 
   <h2>14. Privacy and Personal Information</h2>
-  <p>Andy collects and processes personal information necessary to operate the platform, manage accounts, facilitate service requests, provide support, and improve its services. This includes the details you give when you sign up and the requests, messages and photos you send.</p>
-  <p>Users agree to provide information lawfully and must not misuse personal information obtained through Andy.</p>
-  <p>Andy will handle personal information in accordance with its <a href="{{ url_for('privacy') }}">Privacy Policy</a> and applicable data protection laws. Please read the Privacy Policy to understand what is collected, where it is stored and who can see it.</p>
+  <p>Dees collects and processes personal information necessary to operate the platform, manage accounts, facilitate service requests, provide support, and improve its services. This includes the details you give when you sign up and the requests, messages and photos you send.</p>
+  <p>Users agree to provide information lawfully and must not misuse personal information obtained through Dees.</p>
+  <p>Dees will handle personal information in accordance with its <a href="{{ url_for('privacy') }}">Privacy Policy</a> and applicable data protection laws. Please read the Privacy Policy to understand what is collected, where it is stored and who can see it.</p>
 
   <h2>15. Platform Availability and Changes</h2>
-  <p>Andy aims to provide a useful and reliable service but does not guarantee uninterrupted access to its website or features.</p>
+  <p>Dees aims to provide a useful and reliable service but does not guarantee uninterrupted access to its website or features.</p>
   <p>Maintenance, technical issues, network failures, or other circumstances may temporarily affect availability.</p>
-  <p>Andy may introduce, modify, suspend, or discontinue platform features as its business develops, subject to applicable law and any relevant contractual obligations.</p>
+  <p>Dees may introduce, modify, suspend, or discontinue platform features as its business develops, subject to applicable law and any relevant contractual obligations.</p>
 
   <h2>16. Intellectual Property and Content</h2>
-  <p>The Andy name, logo, website design, original content, and other platform materials may be protected by intellectual property laws. Users may not copy, reproduce, modify, distribute, or commercially exploit protected Andy materials without authorization, except where permitted by law.</p>
-  <p>Users retain ownership of content they lawfully own and submit to Andy. By submitting content, users grant Andy permission to use, display, and process that content as reasonably necessary to operate, promote, and improve the platform, subject to applicable law and the Privacy Policy.</p>
-  <p>Photos and videos of completed work submitted by Andy's artisans are reviewed by Andy. Once approved, they may be shown publicly on Andy, including on the Our Work page and in Andy's promotion. Artisans confirm they have the right to share what they submit.</p>
+  <p>The Dees name, logo, website design, original content, and other platform materials may be protected by intellectual property laws. Users may not copy, reproduce, modify, distribute, or commercially exploit protected Dees materials without authorization, except where permitted by law.</p>
+  <p>Users retain ownership of content they lawfully own and submit to Dees. By submitting content, users grant Dees permission to use, display, and process that content as reasonably necessary to operate, promote, and improve the platform, subject to applicable law and the Privacy Policy.</p>
+  <p>Photos and videos of completed work submitted by Dees's artisans are reviewed by Dees. Once approved, they may be shown publicly on Dees, including on the Our Work page and in Dees's promotion. Artisans confirm they have the right to share what they submit.</p>
   <p>Users must not upload content that infringes another person's intellectual property rights.</p>
 
   <h2>17. Limitation of Liability</h2>
-  <p>To the extent permitted by applicable law, Andy is not responsible for losses arising solely from circumstances outside its reasonable control, including third-party misconduct or inaccurate information supplied by users.</p>
-  <p>Andy is responsible for the services its artisans deliver as set out in these Terms and in applicable law. Andy is not responsible for losses caused by a client's inaccurate information, a client's failure to give access or follow agreed steps, or measurements the client supplied.</p>
+  <p>To the extent permitted by applicable law, Dees is not responsible for losses arising solely from circumstances outside its reasonable control, including third-party misconduct or inaccurate information supplied by users.</p>
+  <p>Dees is responsible for the services its artisans deliver as set out in these Terms and in applicable law. Dees is not responsible for losses caused by a client's inaccurate information, a client's failure to give access or follow agreed steps, or measurements the client supplied.</p>
   <p>Nothing in these Terms excludes or limits liability where such exclusion or limitation is prohibited by law, including any non-excludable consumer rights.</p>
 
   <h2>18. Account Suspension and Termination</h2>
-  <p>Andy may restrict, suspend, or terminate a user's access where there are reasonable grounds to believe that the user:</p>
+  <p>Dees may restrict, suspend, or terminate a user's access where there are reasonable grounds to believe that the user:</p>
   <ul>
     <li>Has violated these Terms.</li>
     <li>Has engaged in fraud, harassment, or serious misconduct.</li>
     <li>Has compromised platform security.</li>
     <li>Has repeatedly provided misleading information.</li>
-    <li>Has used Andy in a manner that creates a serious safety or legal concern.</li>
+    <li>Has used Dees in a manner that creates a serious safety or legal concern.</li>
   </ul>
-  <p>Where appropriate and legally permissible, Andy may notify the affected user of the reason for the action.</p>
-  <p>Users may stop using Andy at any time and may request account closure by messaging Andy through the in-app chat. Any obligations or rights that reasonably need to continue after account closure will remain effective to the extent permitted by law.</p>
+  <p>Where appropriate and legally permissible, Dees may notify the affected user of the reason for the action.</p>
+  <p>Users may stop using Dees at any time and may request account closure by messaging Dees through the in-app chat. Any obligations or rights that reasonably need to continue after account closure will remain effective to the extent permitted by law.</p>
 
   <h2>19. Changes to These Terms</h2>
-  <p>Andy may update these Terms to reflect changes in its services, business operations, technology, or legal obligations.</p>
-  <p>Updated Terms will be published on this page with a revised effective date. Where required by law, Andy will provide notice of significant changes or obtain any necessary consent.</p>
-  <p>Continued use of Andy after updated Terms take effect constitutes acceptance only to the extent permitted by applicable law.</p>
+  <p>Dees may update these Terms to reflect changes in its services, business operations, technology, or legal obligations.</p>
+  <p>Updated Terms will be published on this page with a revised effective date. Where required by law, Dees will provide notice of significant changes or obtain any necessary consent.</p>
+  <p>Continued use of Dees after updated Terms take effect constitutes acceptance only to the extent permitted by applicable law.</p>
 
   <h2>20. Governing Law</h2>
   <p>These Terms are governed by the laws of the Federal Republic of Nigeria, subject to applicable conflict-of-law rules and mandatory legal protections.</p>
   <p>Any dispute will be handled through the courts or other dispute-resolution mechanisms with appropriate jurisdiction, subject to applicable law.</p>
 
   <h2>21. Contact and Support</h2>
-  <p>For questions, complaints, or concerns about these Terms, contact Andy through the in-app chat (Contact Andy) after logging in{% if contact.email %}, or by email{% endif %}.</p>
+  <p>For questions, complaints, or concerns about these Terms, contact Dees through the in-app chat (Contact Dees) after logging in{% if contact.email %}, or by email{% endif %}.</p>
   <p>
-    <b>Platform:</b> Andy<br>
+    <b>Platform:</b> Dees<br>
     <b>Website:</b> {{ request.host_url.rstrip('/') }}
     {% if contact.email %}<br><b>Support email:</b> <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}
     {% if contact.phone %}<br><b>Phone:</b> {{ contact.phone }}{% endif %}
     {% if contact.address %}<br><b>Business address:</b> {{ contact.address }}{% endif %}
   </p>
 
-  <p style="margin-top:28px;"><b>By creating an account or using Andy, you acknowledge that you have read and understood these Terms and agree to comply with them.</b></p>
+  <p style="margin-top:28px;"><b>By creating an account or using Dees, you acknowledge that you have read and understood these Terms and agree to comply with them.</b></p>
 </div>
 {% endblock %}
 ''',
@@ -4775,14 +4884,14 @@ MORE_TEMPLATES_3 = {
 <div class="legal">
   <h1>Privacy Policy</h1>
   <div class="legal-date">Last updated: October 2026</div>
-  <p>This policy explains what ANDY collects, why, and the choices you have.</p>
+  <p>This policy explains what DEES collects, why, and the choices you have.</p>
 
   <h2>The details we collect</h2>
   <ul>
-    <li><b>When you sign up:</b> your name, your email address and a password. Your password is stored scrambled, so nobody at ANDY can read it. If you sign in with Google, we receive your name and email from Google.</li>
-    <li><b>When you use ANDY:</b> the service requests you send (title, description, category, and any photos or files), your chat messages and attachments, window measurements and photos you save, and the reviews and likes you post.</li>
+    <li><b>When you sign up:</b> your name, your email address and a password. Your password is stored scrambled, so nobody at DEES can read it. If you sign in with Google, we receive your name and email from Google.</li>
+    <li><b>When you use DEES:</b> the service requests you send (title, description, category, and any photos or files), your chat messages and attachments, window measurements and photos you save, and the reviews and likes you post.</li>
     <li><b>Optional:</b> a profile photo and short bio, and a device address if you turn on browser notifications.</li>
-    <li><b>Artisans:</b> a phone number and work category, added by ANDY.</li>
+    <li><b>Artisans:</b> a phone number and work category, added by DEES.</li>
     <li><b>Payments:</b> if payments are switched on, the amounts and references of your wallet top-ups and jobs. We never see or store your card details. The payment provider handles those.</li>
     <li><b>Small files in your browser:</b> a login cookie, and your light or dark mode choice.</li>
   </ul>
@@ -4791,7 +4900,7 @@ MORE_TEMPLATES_3 = {
   <h2>Where your details go</h2>
   <ul>
     <li><b>Our database:</b> your account and job details are stored in {% if db_supabase %}a database hosted by <b>Supabase</b>{% else %}our secure server database{% endif %}.</li>
-    <li><b>Website hosting:</b> the ANDY website runs on Render.</li>
+    <li><b>Website hosting:</b> the DEES website runs on Render.</li>
     <li><b>Photos and videos:</b> stored with Cloudinary (when switched on), otherwise on our server.</li>
     <li><b>Emails:</b> alerts and password-reset emails are sent through an email service (Gmail).</li>
     <li><b>Notifications:</b> if you turn them on, they travel through your browser's own push service (for example Google, Apple or Mozilla).</li>
@@ -4800,14 +4909,14 @@ MORE_TEMPLATES_3 = {
 
   <h2>Who can see it</h2>
   <ul>
-    <li>The ANDY team can see accounts, requests and chats so we can run the service.</li>
+    <li>The DEES team can see accounts, requests and chats so we can run the service.</li>
     <li>The artisan assigned to your job can see that job, its photos and its chat. Other artisans cannot.</li>
-    <li>The public only sees work photos and reviews that ANDY has approved. Reviews show only your first name and last initial.</li>
+    <li>The public only sees work photos and reviews that DEES has approved. Reviews show only your first name and last initial.</li>
     <li>We do not sell your personal information.</li>
   </ul>
 
   <h2>How long we keep it</h2>
-  <p>We keep your details while your account is open. To have your account and details deleted, message ANDY from your account.</p>
+  <p>We keep your details while your account is open. To have your account and details deleted, message DEES from your account.</p>
 
   <h2>Cookies</h2>
   <p>We use a login cookie so you stay signed in and a small preference cookie for dark mode. We do not use advertising cookies.</p>
@@ -4818,7 +4927,7 @@ MORE_TEMPLATES_3 = {
   <h2>Your choices</h2>
   <ul>
     <li>You can edit your profile in Settings and turn off browser notifications in your browser.</li>
-    <li>To ask for a copy of your data or to have your account deleted, message ANDY from your account.</li>
+    <li>To ask for a copy of your data or to have your account deleted, message DEES from your account.</li>
   </ul>
 
   <h2>Changes</h2>
@@ -4828,14 +4937,14 @@ MORE_TEMPLATES_3 = {
 ''',
 
 "consult_guide.html": '''{% extends "base.html" %}
-{% block title %}Guided Consultation | ANDY{% endblock %}
+{% block title %}Guided Consultation | DEES{% endblock %}
 {% block content %}
 <div class="cg">
   <a class="cg-back" href="{{ url_for('services') }}#consultation">← Back to services</a>
   <div class="rq-chat" id="rq">
     <div class="rq-head">
       <div class="rq-avatar" aria-hidden="true">A</div>
-      <div><div class="rq-name">Andy Alloy Consultation</div><div class="rq-status"><span class="rq-dot"></span>Guidance only · not an inspection or quotation</div></div>
+      <div><div class="rq-name">Dees Aluminium Consultation</div><div class="rq-status"><span class="rq-dot"></span>Guidance only · not an inspection or quotation</div></div>
     </div>
     <div class="cg-note"><b>Your safety comes first.</b> This guidance is general. Some projects need professional measurements or an on-site assessment.</div>
     <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Guided consultation"></div>
@@ -5109,10 +5218,10 @@ MORE_TEMPLATES_3 = {
   }
   function review() {
     var sm = buildSummary(), n = files.files.length;
-    var html = 'Before anything is sent, this is exactly what will be shared with Andy Alloy:' +
+    var html = 'Before anything is sent, this is exactly what will be shared with Dees Aluminium:' +
       '<div class="cg-share"><b>Your account:</b> ' + esc(UNAME) + ' (' + esc(UMAIL) + ')<br><b>Photos:</b> ' + (n ? n + ' attached' : 'none') + '</div>' +
       sm.html +
-      '<label class="cg-consent-row"><input type="checkbox" class="cg-consent"> I agree to share this summary, and my account name and email, with Andy Alloy so they can follow up. I understand nothing is confirmed until Andy Alloy confirms it.</label>';
+      '<label class="cg-consent-row"><input type="checkbox" class="cg-consent"> I agree to share this summary, and my account name and email, with Dees Aluminium so they can follow up. I understand nothing is confirmed until Dees Aluminium confirms it.</label>';
     say(html, function() { setQuick([{ label: 'Send request', primary: true, fn: sendNow }, { label: 'Back to summary', fn: showSummary }]); }, 'wide');
   }
   function sendNow() {
@@ -5155,7 +5264,7 @@ MORE_TEMPLATES_3 = {
     say('Welcome back. Your answers were kept. Here is your summary.', showSummary);
   } else {
     sayAll([
-      { html: 'Welcome to the Andy Alloy guided consultation. We will ask a few short questions, then give you practical guidance and what still needs checking. Nothing here is a quotation, an inspection or a confirmed measurement.' },
+      { html: 'Welcome to the Dees Aluminium guided consultation. We will ask a few short questions, then give you practical guidance and what still needs checking. Nothing here is a quotation, an inspection or a confirmed measurement.' },
       { html: '<b>Your safety comes first.</b> Our guidance helps you understand your options and make informed decisions. Some projects require professional measurements, an on-site assessment, or specialist installation. Do not attempt work that could put you or others at risk.', cls: 'cg-safe' }
     ], showCats);
   }
@@ -5165,7 +5274,7 @@ MORE_TEMPLATES_3 = {
 ''',
 
 "services.html": '''{% extends "base.html" %}
-{% block title %}Explore Services | ANDY{% endblock %}
+{% block title %}Explore Services | DEES{% endblock %}
 {% block content %}
 {% macro quote_link(pid, label, cls) -%}
 {% if user and user.role == 'customer' %}<a class="{{ cls }}" href="{{ url_for('quote_request', product_id=pid) }}">{{ label }}</a>{% elif not user %}<a class="{{ cls }}" href="#" onclick="document.getElementById('authModal').classList.add('open');return false;">{{ label }}</a>{% endif %}
@@ -5295,7 +5404,7 @@ MORE_TEMPLATES_3 = {
 ''',
 
 "quote_request.html": '''{% extends "base.html" %}
-{% block title %}Request {{ p.name }} | ANDY{% endblock %}
+{% block title %}Request {{ p.name }} | DEES{% endblock %}
 {% block content %}
 <a class="qr-back" href="{{ url_for('catalog') }}">← Back to the catalogue</a>
 <div class="qr-product">
@@ -5306,13 +5415,15 @@ MORE_TEMPLATES_3 = {
     {% if p.price > 0 %}<div class="pprice"><small>From</small> ₦{{ "{:,}".format(p.price) }} <span>standard price</span></div>{% else %}<div class="pprice pquote">Price on request</div>{% endif %}
   </div>
 </div>
-<p class="price-note">This is a standard starting price, not your final price. Send your details below and Andy will reply in your chat with the final price, transport and any other costs. Nothing is charged now.</p>
+<p class="price-note">This is a standard starting price, not your final price. Send your details below and Dees will reply in your chat with the final price, transport and any other costs. Nothing is charged now.</p>
 
 <form class="qr-form" method="POST" action="{{ url_for('quote_request', product_id=p.id) }}" enctype="multipart/form-data">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if error %}<div class="cons-err" role="alert" style="margin-bottom:12px;color:#b91c1c;background:rgba(239,68,68,.1);border:1px solid #ef4444;border-radius:8px;padding:10px 12px;">{{ error }}</div>{% endif %}
 
-  <div class="qr-step"><b>1. Colour</b></div>
+  {% set st = namespace(n=0) %}
+  {% set st.n = st.n + 1 %}
+  <div class="qr-step"><b>{{ st.n }}. Colour</b></div>
   <div class="opt-grid two">
     {% for n in colour_names %}{% set c = (p.colour_options|selectattr('name', 'equalto', n)|list|first) %}
     <label class="opt"><input class="opt-input" type="radio" name="colour" value="{{ n }}" {{ 'checked' if f.colour == n }} required><span class="opt-box"><i class="sw" style="background:{{ finish_hex(n) }};"></i><span>{{ n }}{% if c and c.price %}<small>₦{{ "{:,}".format(c.price) }}</small>{% elif p.colour_options %}<small>Price on request</small>{% endif %}</span></span></label>
@@ -5321,12 +5432,12 @@ MORE_TEMPLATES_3 = {
   </div>
   <input type="text" name="colour_other" maxlength="60" value="{{ f.colour_other or '' }}" placeholder="Only if you chose Another colour">
 
-  <div class="qr-step"><b>2. Thickness</b> <small>Thicker frames use more aluminium and affect the price. Not sure? Let Andy advise.</small></div>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Thickness</b> <small>Thicker frames use more aluminium and affect the price. Not sure? Let Dees advise.</small></div>
   <div class="opt-grid two">
     {% for v, label in thickness_options %}<label class="opt"><input class="opt-input" type="radio" name="thickness" value="{{ v }}" {{ 'checked' if f.thickness == v }} required><span class="opt-box"><span>{{ label }}</span></span></label>{% endfor %}
   </div>
 
-  <div class="qr-step"><b>3. Size of one window or door</b> <small>Measure from the floor only. Never climb or lean out to measure. Andy will confirm exact sizes before anything is made.</small></div>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Size of one window or door</b> <small>Measure from the floor only. Never climb or lean out to measure. Dees will confirm exact sizes before anything is made.</small></div>
   <div class="qr-size">
     <label>Width<input type="number" name="width" inputmode="decimal" step="any" min="0" value="{{ f.width or '' }}" required></label>
     <label>Height<input type="number" name="height" inputmode="decimal" step="any" min="0" value="{{ f.height or '' }}" required></label>
@@ -5334,25 +5445,53 @@ MORE_TEMPLATES_3 = {
     <label>How many<input type="number" name="quantity" min="1" max="200" value="{{ f.quantity or 1 }}" required></label>
   </div>
 
-  <div class="qr-step"><b>4. Burglary protection</b></div>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Burglary protection</b></div>
   <div class="opt-grid two">
     {% for v, label in burglary_options %}<label class="opt"><input class="opt-input" type="radio" name="burglary" value="{{ v }}" {{ 'checked' if f.burglary == v }} required><span class="opt-box"><span>{{ label }}</span></span></label>{% endfor %}
   </div>
 
-  <div class="qr-step"><b>5. Glass</b> <small>Type or choose the glass you prefer. Andy will confirm what is available.</small></div>
-  <input type="text" name="glass" list="glassList" maxlength="80" value="{{ f.glass or '' }}" placeholder="e.g. Clear, Frosted, Tinted" required>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Glass colour</b> <small>Type or choose the glass colour you prefer. Dees will confirm what is available.</small></div>
+  <input type="text" name="glass" list="glassList" maxlength="80" value="{{ f.glass or '' }}" placeholder="e.g. Clear, Frosted, Tinted, Bronze" required>
   <datalist id="glassList">{% for g in glass_suggestions %}<option value="{{ g }}">{% endfor %}</datalist>
 
-  <div class="qr-step"><b>6. Where will it go?</b></div>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Where will it go?</b></div>
   <input type="text" name="location" maxlength="120" value="{{ f.location or '' }}" placeholder="Area or town for delivery and fitting" required>
-  <textarea name="notes" rows="3" maxlength="1000" placeholder="Anything else Andy should know (optional)">{{ f.notes or '' }}</textarea>
+  <textarea name="notes" rows="3" maxlength="1000" placeholder="Anything else Dees should know (optional)">{{ f.notes or '' }}</textarea>
   <label class="qr-file">Photos of the opening (optional, up to 6)<input type="file" name="attachments" accept="image/*,.pdf" multiple></label>
 
-  <button class="btn btn-purple qr-submit" type="submit" id="qrSubmit">Send request to Andy</button>
-  <p class="qr-fine">You will get your final price, transport and any other costs from Andy in your chat. Your sizes are your own measurements until Andy confirms them.</p>
+  <div class="qr-summary" id="qrSummary" aria-live="polite">
+    <b>Your selection</b>
+    <ul>
+      <li>Product: {{ p.name }}</li>
+      <li>Colour: <span data-s="colour">not chosen yet</span></li>
+      <li>Thickness: <span data-s="thickness">not chosen yet</span></li>
+      <li>Size: <span data-s="size">not entered yet</span></li>
+      <li>Burglary protection: <span data-s="burglary">not chosen yet</span></li>
+      <li>Glass colour: <span data-s="glass">not entered yet</span></li>
+    </ul>
+    <p>{% if p.price > 0 %}Standard starting price: ₦{{ "{:,}".format(p.price) }} per unit. {% endif %}Your final price is confirmed by Dees in your chat before anything is made. Nothing is charged now.</p>
+  </div>
+
+  <button class="btn btn-purple qr-submit" type="submit" id="qrSubmit">Send request to Dees</button>
+  <p class="qr-fine">You will get your final price, transport and any other costs from Dees in your chat. Your sizes are your own measurements until Dees confirms them.</p>
 </form>
 <script>
-(function() { var f = document.querySelector('.qr-form'); if (!f) return; f.addEventListener('submit', function() { var b = document.getElementById('qrSubmit'); b.disabled = true; b.textContent = 'Sending…'; }); })();
+(function() {
+  var f = document.querySelector('.qr-form'); if (!f) return;
+  function txt(name) { var c = f.querySelector('input[name=' + name + ']:checked'); if (!c) return ''; var b = c.closest('.opt'); return c.dataset.label || (b ? (b.querySelector('.opt-box > span:last-child, .opt-box > span') || b).childNodes[0].textContent.trim() : c.value); }
+  function set(k, v, empty) { var e = document.querySelector('[data-s=' + k + ']'); if (e) e.textContent = v || empty; }
+  function update() {
+    var col = txt('colour'); if (col === 'Another colour') col = (f.colour_other.value || '').trim() || 'another colour';
+    set('colour', col, 'not chosen yet');
+    set('thickness', txt('thickness'), 'not chosen yet');
+    var w = f.width.value, h = f.height.value, u = f.unit.options[f.unit.selectedIndex].text, q = f.quantity.value || 1;
+    set('size', (w && h) ? (w + ' wide x ' + h + ' high (' + u + '), quantity ' + q) : '', 'not entered yet');
+    set('burglary', txt('burglary'), 'not chosen yet');
+    set('glass', f.glass.value.trim(), 'not entered yet');
+  }
+  f.addEventListener('input', update); f.addEventListener('change', update); update();
+  f.addEventListener('submit', function() { var b = document.getElementById('qrSubmit'); b.disabled = true; b.textContent = 'Sending…'; });
+})();
 </script>
 {% endblock %}
 ''',
@@ -5368,7 +5507,7 @@ MORE_TEMPLATES_3 = {
     <span class="settings-icon">🙂</span>
     <div>
       <div class="settings-card-title">Profile</div>
-      <div class="settings-card-sub">How others see you across Andy</div>
+      <div class="settings-card-sub">How others see you across Dees</div>
     </div>
   </div>
   <form method="POST" action="{{ url_for('settings') }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -5392,7 +5531,7 @@ MORE_TEMPLATES_3 = {
     <span class="settings-icon">🎨</span>
     <div>
       <div class="settings-card-title">Theme</div>
-      <div class="settings-card-sub">Choose how Andy looks on this device</div>
+      <div class="settings-card-sub">Choose how Dees looks on this device</div>
     </div>
   </div>
   <form method="POST" action="{{ url_for('settings') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -5432,7 +5571,7 @@ MORE_TEMPLATES_3 = {
     <span class="settings-icon">🛡️</span>
     <div>
       <div class="settings-card-title">Verify it's you</div>
-      <div class="settings-card-sub">Answer two questions and choose a secret word, so Andy can confirm it is really you if you ever forget your password</div>
+      <div class="settings-card-sub">Answer two questions and choose a secret word, so Dees can confirm it is really you if you ever forget your password</div>
     </div>
   </div>
   {% if verify %}<p style="font-size:13px;margin:0 0 10px;color:#15803d;font-weight:600;">✅ Set up. Questions you chose: {{ verify.q1 }} · {{ verify.q2 }}</p>{% endif %}
@@ -5446,7 +5585,7 @@ MORE_TEMPLATES_3 = {
     <input type="password" name="current_password" placeholder="Current password" required>
     <button class="btn btn-purple" type="submit">{{ 'Replace my answers' if verify else 'Save my answers' }}</button>
   </form>
-  <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0;">Your answers are stored scrambled. Nobody, including Andy, can read them. Andy only sees whether they matched.</p>
+  <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0;">Your answers are stored scrambled. Nobody, including Dees, can read them. Dees only sees whether they matched.</p>
   {% if verify %}
   <form method="POST" action="{{ url_for('settings_verify') }}" class="auth-form" style="max-width:380px;margin-top:10px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="remove">
@@ -5514,22 +5653,22 @@ MORE_TEMPLATES_3 = {
 <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Hi, I'm AndyBot! Here's a quick tour of the app.</p>
 
 <div class="guide-list">
-  <div class="guide-item"><b>🏠 Home</b> — Learn what Andy does, and get started requesting a service.</div>
-  <div class="guide-item"><b>🎬 Reels</b> — Free how-to video clips from Andy and our artisans. Swipe through and learn quick fixes.</div>
+  <div class="guide-item"><b>🏠 Home</b> — Learn what Dees does, and get started requesting a service.</div>
+  <div class="guide-item"><b>🎬 Reels</b> — Free how-to video clips from Dees and our artisans. Swipe through and learn quick fixes.</div>
   <div class="guide-item"><b>🛒 Catalogue</b> — Browse standard products like windows and doors, with prices and sizes, ready to order.</div>
   <div class="guide-item"><b>⭐ Tipped Videos</b> — Deeper paid tutorials from artisans (launching soon).</div>
   <div class="guide-item"><b>🤍 Like</b> — Tap the heart on a Reel to show you enjoyed it.</div>
   <div class="guide-item"><b>💬 Comment</b> — Tap the comment icon on a Reel to leave a note or question.</div>
   <div class="guide-item"><b>↗️ Share</b> — Send a Reel to a friend or copy its link.</div>
   <div class="guide-item"><b>💚 Add to Collection</b> — Save a Reel to watch again later, found under "My Collection."</div>
-  <div class="guide-item"><b>💬 Live Chat</b> — Once you request a service or tap "Contact Andy," you can chat directly, with photos and files.</div>
-  <div class="guide-item"><b>🔔 Notifications</b> — Find these under "My Account" — see when Andy or your artisan has replied.</div>
-  <div class="guide-item"><b>💬 Help icon</b> — Tap it anytime (top of the screen) to reach Andy directly.</div>
+  <div class="guide-item"><b>💬 Live Chat</b> — Once you request a service or tap "Contact Dees," you can chat directly, with photos and files.</div>
+  <div class="guide-item"><b>🔔 Notifications</b> — Find these under "My Account" — see when Dees or your artisan has replied.</div>
+  <div class="guide-item"><b>💬 Help icon</b> — Tap it anytime (top of the screen) to reach Dees directly.</div>
   <div class="guide-item"><b>My section</b> — Your Notifications, Jobs, Collection, Wallet, Cart, and Settings all live here.</div>
 </div>
 
 <form method="POST" action="{{ url_for('dismiss_guide') }}" style="margin-top:20px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button class="btn btn-purple" type="submit">Got it — take me to Andy</button>
+  <button class="btn btn-purple" type="submit">Got it — take me to Dees</button>
 </form>
 
 {% endblock %}
@@ -5539,7 +5678,7 @@ MORE_TEMPLATES_3 = {
 {% block content %}
 
 <div class="section-title">🎬 Reels</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Quick, free how-to clips from Andy and our artisans.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Quick, free how-to clips from Dees and our artisans.</p>
 
 <div class="reels-feed">
   {% for v in videos %}
@@ -5658,7 +5797,7 @@ function shareReel(title, url) {
 {% block content %}
 
 <div class="section-title">🔔 Notifications</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">Messages from Andy or your artisan that need your attention.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">Messages from Dees or your artisan that need your attention.</p>
 {% if user.role == 'customer' %}<a href="{{ url_for('my_jobs') }}" style="display:inline-block;font-size:13px;font-weight:600;color:var(--accent);margin-bottom:14px;">See all my requests and their status →</a>{% endif %}
 
 {% for c in conversations %}
@@ -6136,7 +6275,7 @@ function checkActual() {
 "pro.html": '''{% extends "base.html" %}
 {% block content %}
 
-<div class="section-title">⭐ Andy Pro</div>
+<div class="section-title">⭐ Dees Pro</div>
 <div class="info-card">
   <p>Pro members can purchase tipped videos from our artisans — deeper, paid how-to guidance for jobs you might want to tackle yourself.</p>
 </div>
@@ -6171,7 +6310,7 @@ function checkActual() {
 {% for p in posts %}
   <article class="feed-post" id="fact-{{ p.id }}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-      <b>Andy</b><span style="color:var(--text-muted);font-size:12px;">{{ p.created_at[:10] }}</span>
+      <b>Dees</b><span style="color:var(--text-muted);font-size:12px;">{{ p.created_at[:10] }}</span>
       {% if is_owner_view %}
       <form method="POST" action="{{ url_for('feed_delete', post_id=p.id) }}" onsubmit="return confirm('Delete this post and its comments?');" style="margin-left:auto;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline" type="submit" style="padding:4px 10px;font-size:12px;">Delete</button></form>
       {% endif %}
@@ -6184,7 +6323,7 @@ function checkActual() {
       <div style="font-size:13px;font-weight:600;margin-bottom:6px;">💬 {{ p.comments|length }} comment{{ '' if p.comments|length == 1 else 's' }}</div>
       {% for c in p.comments %}
         <div style="margin:8px 0;font-size:14px;line-height:1.5;">
-          <b>{{ c.name }}</b>{% if c.role == 'owner' %} <span style="background:#16A34A;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;">Andy</span>{% endif %}
+          <b>{{ c.name }}</b>{% if c.role == 'owner' %} <span style="background:#16A34A;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;">Dees</span>{% endif %}
           <span style="color:var(--text-muted);font-size:12px;"> · {{ c.created_at[:16] }}</span>
           {% if is_owner_view or (user and user.id == c.user_id) %}
           <form method="POST" action="{{ url_for('feed_comment_delete', comment_id=c.id) }}" style="display:inline;" onsubmit="return confirm('Delete this comment?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:0;color:var(--text-muted);cursor:pointer;font-size:12px;">delete</button></form>
@@ -6314,12 +6453,12 @@ function checkActual() {
 
 <div class="section-title">Help</div>
 <div class="info-card">
-  <p>Log in to chat directly with Andy about anything you need help with.</p>
+  <p>Log in to chat directly with Dees about anything you need help with.</p>
 </div>
 {% endblock %}
 ''',
 
-"maintenance.html": '''<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ANDY — Back soon</title>
+"maintenance.html": '''<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>DEES — Back soon</title>
 <style>body{margin:0;background:#0A1020;color:#fff;font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;}.box{max-width:360px;}.logo{font-size:40px;margin-bottom:10px;}h1{font-size:22px;margin:10px 0;}p{color:#9ca3af;font-size:14px;line-height:1.6;}</style>
 </head><body><div class="box"><div class="logo">🔺</div><h1>{{ BRAND_NAME }} is taking a short break</h1><p>We are doing some maintenance right now. Please check back shortly.</p><p style="margin-top:28px"><a href="/staff-login" style="color:#4b5563;font-size:12px">Staff login</a></p></div></body></html>
 ''',
@@ -6366,9 +6505,9 @@ body.theme-green {
   --gold: #22C55E;
   --teal: #22C55E;
 }
-body.theme-green .btn-purple,
 body.theme-green .btn-teal,
 body.theme-green .btn-gold { color: #04140A; }
+body.theme-green .btn-purple { color: #fff; }
 /* soft shadows keep white cards readable on a white page */
 body:not(.dark-mode) :where(.card, .job-card, .feed-post, .info-card, .settings-card, .lp-card, .svc-card, .lp-work-card, .step-card, .stat-tile) {
   box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 10px 30px rgba(15,23,42,.06);
@@ -6519,8 +6658,8 @@ main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
 
 /* ===== Buttons ===== */
 .btn { border: none; border-radius: 8px; padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer; }
-.btn-purple { background: var(--accent); color: #fff; }
-.btn-purple:hover { background: var(--accent-dark); }
+.btn-purple { background: #1E3A8A; color: #fff; }
+.btn-purple:hover { background: #1E40AF; }
 .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--navy); }
 .btn-outline-light { background: transparent; border: 1px solid rgba(255,255,255,0.5); color: #fff; }
 .btn-teal { background: var(--teal); color: #fff; }
@@ -6754,7 +6893,7 @@ body.dark-mode .cat-filter { background: #111A2E; }
 body.push-gate-open { overflow: hidden; }
 
 
-/* ===== Chat page: deep black, Andy logo, deep-green client messages, black received messages with a white outline ===== */
+/* ===== Chat page: deep black, Dees logo, deep-green client messages, black received messages with a white outline ===== */
 .conv { --bg: #000000; --card-bg: #0A0A0A; --border: rgba(255,255,255,.16); --navy: #FFFFFF; --text-muted: #A3A3AA; background: #000; color: #fff; color-scheme: dark; border-color: rgba(255,255,255,.14); }
 .conv .chat-box { background: #000; }
 .conv .chat-messages { background-color: #000; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzODAgMTAwIj48ZyBvcGFjaXR5PSIuMiI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDYgMTApIHNjYWxlKDIuNykiPjxwYXRoIGQ9Ik0xMSAwIEwyMiAxOSBMMCAxOSBaIiBmaWxsPSIjMjJDNTVFIi8+PHJlY3QgeD0iLTYiIHk9IjciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iIzdGRERBNiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIiLz48L2c+PHRleHQgeD0iMTIyIiB5PSI2NiIgZm9udC1mYW1pbHk9IlBvcHBpbnMsIEludGVyLCBIZWx2ZXRpY2EsIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmb250LXNpemU9IjYyIiBmaWxsPSIjRkZGRkZGIj5BTkRZPHRzcGFuIGZpbGw9IiMyMkM1NUUiPi48L3RzcGFuPjwvdGV4dD48L2c+PC9zdmc+"); background-repeat: no-repeat; background-position: center 42%; background-size: min(78%, 320px) auto; background-attachment: scroll; }
@@ -7136,6 +7275,91 @@ body.dark-mode .svc-art { background: radial-gradient(ellipse at 50% 42%, rgba(3
 }
 @media (min-width: 1040px) { .carousel-cards .carousel-track { grid-template-columns: repeat(5, 1fr); gap: 14px; } .svc-art .svc-svg { height: 118px; } }
 
+
+/* homepage catalogue, directly under the hero */
+.hc-sub { font-size: 14px; color: var(--text-muted); max-width: 560px; margin: 6px auto 0; line-height: 1.55; }
+.hc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.hc-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; }
+.hc-body { display: flex; flex-direction: column; gap: 4px; padding: 8px 4px 4px; flex: 1; }
+.hc-name { font-size: 14px; font-weight: 600; color: var(--navy); margin: 0; line-height: 1.3; }
+.hc-price { font-size: 14px; font-weight: 700; color: var(--accent); }
+.hc-price small { font-weight: 500; color: var(--text-muted); font-size: 11px; }
+.hc-order { margin-top: auto; width: 100%; text-align: center; border-radius: 999px; padding: 10px 12px; display: inline-flex; align-items: center; justify-content: center; }
+@media (min-width: 721px) { .hc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+
+
+/* showroom, quality levels, consultation, trust */
+.hc-desc { font-size: 12.5px; color: var(--text-muted); margin: 0; line-height: 1.45; }
+.sr-tabs { display: flex; gap: 8px; margin: 14px 0 6px; flex-wrap: wrap; }
+.sr-tab { border: 1px solid var(--border); background: var(--card-bg); color: var(--navy); border-radius: 999px; padding: 8px 18px; font-weight: 600; font-size: 14px; cursor: pointer; font-family: inherit; }
+.sr-tab.on { background: #1E3A8A; border-color: #1E3A8A; color: #fff; }
+.ql-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+.ql-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+.ql-card.ql-top { border-color: #94A3B8; box-shadow: 0 0 0 1px #94A3B8 inset; }
+.ql-name { font-size: 18px; margin: 0 0 2px; color: var(--navy); }
+.ql-tag { font-size: 13px; color: var(--text-muted); margin: 0 0 10px; }
+.ql-h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--accent); margin: 10px 0 4px; }
+.ql-card ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+.ql-price { margin-top: 12px; font-weight: 700; color: var(--navy); font-size: 14px; }
+.cs-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+.cs-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.cs-gallery { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.cs-ph { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: rgba(128,128,128,.14); }
+.cs-ph::before { content: ""; position: absolute; inset: -16px; background-image: var(--bg); background-size: cover; filter: blur(18px) brightness(.7); }
+.cs-ph img { position: relative; width: 100%; height: 100%; object-fit: contain; display: block; }
+.cs-art { background: #0A1426; } .cs-art::before { display: none; } .cs-art svg { width: 100%; height: 100%; display: block; }
+.tr-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.tr-ph { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: rgba(128,128,128,.14); display: block; }
+.tr-ph::before { content: ""; position: absolute; inset: -16px; background-image: var(--bg); background-size: cover; filter: blur(18px) brightness(.7); }
+.tr-ph img { position: relative; width: 100%; height: 100%; object-fit: contain; display: block; }
+@media (min-width: 721px) { .ql-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tr-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+
+/* guided order page */
+.ql-pick { grid-template-columns: 1fr; }
+.ql-box { align-items: flex-start; }
+.ql-box b { display: block; font-size: 15px; }
+.ql-box small { display: block; color: var(--text-muted); margin: 2px 0 6px; }
+.ql-box ul { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.ql-box em { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-style: normal; font-weight: 700; color: var(--accent); }
+.ql-box strong { display: block; margin-top: 6px; font-size: 13.5px; }
+.qr-summary { margin: 18px 0 12px; border: 1px solid var(--border); border-left: 4px solid #1E3A8A; background: var(--card-bg); border-radius: 12px; padding: 12px 14px; }
+.qr-summary ul { list-style: none; margin: 6px 0; padding: 0; font-size: 13.5px; line-height: 1.7; }
+.qr-summary p { margin: 6px 0 0; font-size: 12.5px; color: var(--text-muted); }
+@media (min-width: 721px) { .ql-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+
+/* compact cards with classic green lines (catalogue and homepage) */
+.hc-card, .pcard { border: 1.5px solid #16A34A !important; box-shadow: 0 0 0 3px rgba(34,197,94,.14), 0 1px 3px rgba(15,23,42,.08); border-radius: 14px; }
+@media (hover: hover) { .hc-card:hover, .pcard:hover { border-color: #22C55E !important; box-shadow: 0 0 0 3px rgba(34,197,94,.28), 0 10px 22px rgba(15,23,42,.14); transform: translateY(-2px); } }
+.hc-card .pimg, .pcard .pimg { aspect-ratio: 1 / 1; }
+.pcard .pprice, .pcard .pquote { font-size: 14px; }
+.pcard .pdesc, .pcard .pspec { font-size: 12px; }
+.hc-card .pimg { border-radius: 9px; }
+.hc-body { padding: 6px 4px 4px; gap: 3px; }
+.hc-name { font-size: 13px; }
+.hc-price { font-size: 13px; }
+.hc-order { padding: 8px 10px; font-size: 13px; }
+.hc-ask { width: 100%; margin-top: auto; border-radius: 999px; padding: 8px 10px; font-size: 13px; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+.hc-askf { margin-top: auto; display: flex; } .hc-askf + .hc-order, .hc-ask + .hc-order { margin-top: 6px; }
+.hc-card { padding: 6px; }
+.product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pbody { padding: 8px 10px 10px; gap: 3px; }
+.pbody h3, .pbody .pname { font-size: 14px; }
+.pcard .soc-row { gap: 6px !important; margin: 4px 0 2px !important; flex-wrap: nowrap !important; }
+.pcard .like-btn { padding: 4px 9px; font-size: 12px; }
+.pcard .rev-toggle { min-height: 0; font-size: 11px; padding: 2px 0; gap: 4px; line-height: 1.25; }
+.pcard .rev-cta { font-size: 11px; margin-left: 0; }
+.pcard .btn { padding: 7px 8px; font-size: 12px; min-height: 0; }
+.pcard .pbody form { margin: 0; }
+.pcard .pbody { gap: 4px; }
+.carousel-cards { --slide-w: calc(50% - 7px); }
+.carousel-cards .svc-art .svc-svg { height: 104px; }
+.carousel-cards .svc-card { padding: 10px 8px; }
+.carousel-cards .svc-card h3 { font-size: 14px; }
+.carousel-cards .svc-card p { font-size: 12px; min-height: 0; margin: 0 2px 6px; }
+@media (min-width: 721px) { .product-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; } .hc-grid { gap: 12px; } }
+
 /* featured products strip */
 .carousel-mini { --slide-w: 150px; }
 .pcard-mini { display: block; text-decoration: none; color: inherit; background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 8px; transition: transform .25s, border-color .25s; }
@@ -7421,7 +7645,7 @@ body.dark-mode .svcp-art { background: rgba(7,12,26,.55); }
   .svcp-sec { scroll-margin-top: 70px; }
 }
 
-/* ===== Request a Service: chat with Andy ===== */
+/* ===== Request a Service: chat with Dees ===== */
 .rq-chat { display: flex; flex-direction: column; max-width: 680px; margin: 0 auto; height: min(640px, calc(100dvh - 150px)); min-height: 440px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
 .rq-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--card-bg); }
 .rq-avatar, .rq-av { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #04140A; display: flex; align-items: center; justify-content: center; font-family: 'Poppins', sans-serif; font-weight: 700; flex-shrink: 0; }
@@ -7471,7 +7695,7 @@ body.dark-mode .svcp-art { background: rgba(7,12,26,.55); }
 html.no-splash #splash { display: none; }
 #splash {
   position: fixed; inset: 0; z-index: 20000; cursor: pointer;
-  background: radial-gradient(ellipse at 50% 42%, #12264A 0%, #0A1020 62%);
+  background: radial-gradient(ellipse at 50% 42%, #1E40AF 0%, #0B2A7A 45%, #061A4F 100%);
   display: flex; align-items: center; justify-content: center; text-align: center;
   transition: opacity .7s ease, visibility .7s ease, transform .7s ease;
 }
@@ -7518,7 +7742,7 @@ html.no-splash #splash { display: none; }
 }
 .splash-smile { display: inline-block; animation: splashPop 1.6s 1.6s ease-in-out infinite; }
 .splash-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.08); }
-.splash-bar i { display: block; height: 100%; width: 0; background: var(--accent); animation: splashBar 3.7s linear forwards; }
+.splash-bar i { display: block; height: 100%; width: 0; background: #60A5FA; animation: splashBar 3.7s linear forwards; }
 .splash-tap { position: absolute; bottom: 22px; left: 0; right: 0; font-size: 12px; color: rgba(255,255,255,.4); animation: splashUp 1s 1.8s ease both; }
 @keyframes splashFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-16px); } }
 @keyframes splashShadow { 0%,100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.78); opacity: .5; } }
@@ -7763,7 +7987,7 @@ app.jinja_env.globals.update(finishes=lambda: FINISHES, finish_hex=lambda n: fin
 def photo_url_filter(value, folder):
     if not value:
         return ""
-    if value.startswith("http://") or value.startswith("https://"):
+    if value.startswith("http://") or value.startswith("https://") or value.startswith("/static/"):
         return value
     return url_for("static", filename=f"uploads/{folder}/{value}")
 
@@ -7776,7 +8000,7 @@ def category_graphic(category):
 class _FakeFileStorage:
     """Minimal stand-in for werkzeug's FileStorage, so a base64 photo captured
     in the browser (no real file input) can reuse the same upload pipeline
-    (Cloudinary-first, local-disk fallback) as every other upload in ANDY."""
+    (Cloudinary-first, local-disk fallback) as every other upload in DEES."""
     def __init__(self, data_bytes, filename, mimetype):
         self.filename = filename
         self.mimetype = mimetype
@@ -7853,7 +8077,7 @@ MAX_IMAGE_SIDE = 1280        # plenty sharp on a phone; keeps files small so Clo
 TARGET_IMAGE_BYTES = 250 * 1024
 MAX_VIDEO_MB = 40
 # Videos are switched off for now (photos only). Set the environment variable VIDEOS_ENABLED=1 to bring them back.
-VIDEOS_ENABLED = os.environ.get("VIDEOS_ENABLED", "0") == "1"
+VIDEOS_ENABLED = os.environ.get("VIDEOS_ENABLED", "1") == "1"
 
 
 def _fix_lighting(img):
@@ -8099,9 +8323,14 @@ def home():
                 todays_fact["comment_count"] = conn.execute("SELECT COUNT(*) AS c FROM fact_comments WHERE post_id=?", (row["id"],)).fetchone()["c"]
     except Exception:
         todays_fact = None
+    showroom = {}
+    for cat in ("Windows", "Doors"):
+        showroom[cat] = [_product_dict(r) for r in conn.execute("SELECT * FROM products WHERE category=? ORDER BY id DESC LIMIT 8", (cat,)).fetchall()]
+    partition_showcase = {cat: get_category_showcase(conn, cat) for cat in ("Partitions", "Curtain Walls")}
     conn.close()
     return render_template("home.html", user=user, site=get_site_content(), hero_photos=get_hero_photos(), todays_fact=todays_fact,
-                            recent_works=recent_works, about_slides=get_about_slides(), featured=get_featured_products(),
+                            recent_works=recent_works, about_slides=get_about_slides(), featured=get_featured_products(4),
+                            showroom=showroom, partition_showcase=partition_showcase,
                             active_page="home", auto_open_auth=False)
 
 
@@ -8163,7 +8392,7 @@ def signup_customer():
         flash("An account with that email already exists. Log in instead, or use \"Forgot your password?\".", "login_error")
         return redirect(url_for("home") + "#login")
     uid = cur.lastrowid
-    conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"ANDY{uid:04d}", uid))
+    conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"DEES{uid:04d}", uid))
     conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Welcome bonus', 500)", (uid,))
     conn.commit()
     conn.close()
@@ -8203,7 +8432,7 @@ def login():
     if user["role"] == "artisan":
         tech = get_artisan_profile(user["id"])
         if tech and not tech["active"]:
-            return _login_fail("Your artisan access has been deactivated. Contact Andy for help.", email, staff)
+            return _login_fail("Your artisan access has been deactivated. Contact Dees for help.", email, staff)
     session.pop("login_email", None)
     session["user_id"] = user["id"]
     flash(f"Welcome back, {user['name']}!", "success")
@@ -8267,7 +8496,7 @@ def google_callback():
         (name, email, email_key(email), generate_password_hash(random_password), ""),
     )
     uid = cur.lastrowid
-    conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"ANDY{uid:04d}", uid))
+    conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"DEES{uid:04d}", uid))
     conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Welcome bonus', 500)", (uid,))
     conn.commit()
     conn.close()
@@ -8330,7 +8559,7 @@ def forgot_password():
             conn.execute("UPDATE users SET reset_check = ? WHERE id = ?", (check, user["id"]))
             conn.commit()
             if email_configured():
-                send_email_async(user["email"], "Reset your ANDY password",
+                send_email_async(user["email"], "Reset your DEES password",
                                  f"Hi {user['name']},\n\nUse this link within 1 hour to choose a new password:\n{reset_link}\n\n"
                                  "If you didn't ask for this, you can ignore this email.\n")
             send_push_to_users([r["id"] for r in conn.execute("SELECT id FROM users WHERE role='owner'").fetchall()],
@@ -8343,7 +8572,7 @@ def forgot_password():
             session["fp_user"] = {"id": user["id"], "t": time.time()}
             return redirect(url_for("verify_identity"))
         else:
-            flash("Andy has been told about your request. You haven't set up \"Verify it's you\" yet, so Andy will check with you another way before sending a reset link.", "success")
+            flash("Dees has been told about your request. You haven't set up \"Verify it's you\" yet, so Dees will check with you another way before sending a reset link.", "success")
         return redirect(url_for("forgot_password"))
     return render_template("forgot_password.html", user=None, active_page="forgot_password", auto_open_auth=False)
 
@@ -8370,7 +8599,7 @@ def verify_identity():
         if _verify_locked(row):
             conn.close()
             session.pop("fp_user", None)
-            flash("Too many wrong answers. Andy has been told and will check with you another way.", "error")
+            flash("Too many wrong answers. Dees has been told and will check with you another way.", "error")
             return redirect(url_for("forgot_password"))
         ok = (check_password_hash(row["a1"], _norm_answer(request.form.get("a1", "")))
               & check_password_hash(row["a2"], _norm_answer(request.form.get("a2", "")))
@@ -8379,7 +8608,7 @@ def verify_identity():
             conn.execute("UPDATE identity_checks SET failed = 0, locked_until = '' WHERE user_id = ?", (fp["id"],))
             conn.execute("UPDATE users SET reset_check = 'matched' WHERE id = ?", (fp["id"],))
             conn.commit(); conn.close(); session.pop("fp_user", None)
-            flash("Thank you. Your answers matched. Andy has been told and will send you a reset link.", "success")
+            flash("Thank you. Your answers matched. Dees has been told and will send you a reset link.", "success")
             return redirect(url_for("forgot_password"))
         fails = (row["failed"] or 0) + 1
         locked = (__import__("datetime").datetime.utcnow() + __import__("datetime").timedelta(hours=1)).isoformat() if fails >= VERIFY_MAX_FAILS else ""
@@ -8654,12 +8883,12 @@ def _open_support_thread(category, title, description):
 
 @app.route("/contact-support")
 def contact_support():
-    return _open_support_thread("General Support", "General Support", "Support conversation with Andy.")
+    return _open_support_thread("General Support", "General Support", "Support conversation with Dees.")
 
 
 @app.route("/support/feedback")
 def support_feedback():
-    return _open_support_thread("Feedback", "Feedback", "Share your feedback with the Andy team.")
+    return _open_support_thread("Feedback", "Feedback", "Share your feedback with the Dees team.")
 
 
 @app.route("/support/bug")
@@ -8756,7 +8985,7 @@ def job_thread(job_id):
         head_title, head_sub = cname or "Customer", f"{job['title']} · {status_label}"
     elif is_customer(user):
         head_title = job["title"]
-        head_sub = "Chat with Andy Alloy" + (f" · Artisan: {artisan_name}" if artisan_name else "") + f" · {status_label}"
+        head_sub = "Chat with Dees Aluminium" + (f" · Artisan: {artisan_name}" if artisan_name else "") + f" · {status_label}"
     else:
         head_title, head_sub = job["title"], f"Client: {cname} · {status_label}"
     back_url = url_for("admin_chats") if is_owner(user) else url_for("notifications_page")
@@ -8778,7 +9007,7 @@ def _post_system_message(conn, job_id, text):
         "VALUES (?, 0, 'system', ?, 1, 1, 1)", (job_id, text))
 
 
-ROLE_LABELS = {"customer": "Client", "owner": "Owner", "artisan": "Artisan", "system": "Andy"}
+ROLE_LABELS = {"customer": "Client", "owner": "Owner", "artisan": "Artisan", "system": "Dees"}
 
 
 def role_label(role):
@@ -9024,7 +9253,7 @@ def pay_for_job(job_id):
     job = conn.execute("SELECT * FROM jobs WHERE id=? AND customer_id=?", (job_id, user["id"])).fetchone()
     if not paystack_configured():
         conn.close()
-        flash("In-app payment isn't switched on yet. Andy will share payment details in this chat.", "error")
+        flash("In-app payment isn't switched on yet. Dees will share payment details in this chat.", "error")
         return redirect(url_for("job_thread", job_id=job_id))
     if not job or job["status"] != "assigned" or not job["amount"]:
         conn.close()
@@ -9087,8 +9316,8 @@ def _release_escrow(conn, job):
 def _refund_escrow(conn, job):
     took = conn.execute("UPDATE jobs SET escrow_held=0 WHERE id=? AND escrow_held=1", (job["id"],))
     if took.rowcount == 1 and job.get("amount") and job.get("paid_via") == "transfer":
-        # Paid by bank transfer: the money never entered the wallet, so Andy sends it back by transfer.
-        _post_system_message(conn, job["id"], f"Cancelled. Andy will refund ₦{job['amount']:,} to the client by bank transfer.")
+        # Paid by bank transfer: the money never entered the wallet, so Dees sends it back by transfer.
+        _post_system_message(conn, job["id"], f"Cancelled. Dees will refund ₦{job['amount']:,} to the client by bank transfer.")
     elif took.rowcount == 1 and job.get("amount"):
         conn.execute("UPDATE users SET wallet = wallet + ? WHERE id=?", (job["amount"], job["customer_id"]))
         conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, ?, ?)",
@@ -9127,21 +9356,21 @@ def cancel_job(job_id):
     job = conn.execute("SELECT * FROM jobs WHERE id=? AND customer_id=?", (job_id, user["id"])).fetchone()
     if not job or job["status"] not in ("submitted", "assigned", "in_progress") or (job["category"] or "") in ("General Support", "Feedback", "Bug Report"):
         conn.close()
-        flash("This request can't be cancelled here. Message Andy in the chat and we will help.", "error")
+        flash("This request can't be cancelled here. Message Dees in the chat and we will help.", "error")
         return redirect(url_for("job_thread", job_id=job_id))
     suffix = f" Reason: {reason}" if reason else ""
     if job["status"] == "in_progress" or job["transfer_claimed"]:
-        # Money may already be paid, so Andy reviews it (and refunds) instead of it vanishing automatically.
+        # Money may already be paid, so Dees reviews it (and refunds) instead of it vanishing automatically.
         if job["cancel_requested"]:
             conn.close()
-            flash("Your cancellation request is already with Andy.", "success")
+            flash("Your cancellation request is already with Dees.", "success")
             return redirect(url_for("job_thread", job_id=job_id))
         conn.execute("UPDATE jobs SET cancel_requested=1, cancel_reason=? WHERE id=?", (reason, job_id))
-        _post_system_message(conn, job_id, "The client asked to cancel this job. Andy will review it and reply here." + suffix)
+        _post_system_message(conn, job_id, "The client asked to cancel this job. Dees will review it and reply here." + suffix)
         conn.commit()
         conn.close()
         _alert_job_event(job, "Cancellation requested", f"{user['name']} wants to cancel “{job['title']}”.{suffix}")
-        flash("Cancellation requested. Andy will review it and reply in this chat.", "success")
+        flash("Cancellation requested. Dees will review it and reply in this chat.", "success")
         return redirect(url_for("job_thread", job_id=job_id))
     done = conn.execute("UPDATE jobs SET status='cancelled', cancel_reason=? WHERE id=? AND status IN ('submitted', 'assigned')", (reason, job_id))
     if done.rowcount == 1:
@@ -9156,7 +9385,7 @@ def cancel_job(job_id):
 
 @app.route("/job/<int:job_id>/transfer-paid", methods=["POST"])
 def claim_transfer(job_id):
-    """Client taps 'I have paid' after sending a bank transfer. Andy confirms once the money is in the account."""
+    """Client taps 'I have paid' after sending a bank transfer. Dees confirms once the money is in the account."""
     user = require_login()
     if not user or not is_customer(user):
         return redirect(url_for("home"))
@@ -9168,12 +9397,12 @@ def claim_transfer(job_id):
         return redirect(url_for("job_thread", job_id=job_id))
     marked = conn.execute("UPDATE jobs SET transfer_claimed=1 WHERE id=? AND status='assigned' AND transfer_claimed=0", (job_id,))
     if marked.rowcount == 1:
-        _post_system_message(conn, job_id, f"The client says they sent ₦{job['amount']:,} by bank transfer. Andy will confirm once it arrives.")
+        _post_system_message(conn, job_id, f"The client says they sent ₦{job['amount']:,} by bank transfer. Dees will confirm once it arrives.")
     conn.commit()
     conn.close()
     if marked.rowcount == 1:
         _alert_job_event(job, "Transfer to confirm", f"{user['name']} says they paid ₦{job['amount']:,} for “{job['title']}”. Check your {BANK_NAME} account, then confirm in the job page.")
-    flash("Thanks! Andy will confirm your transfer shortly.", "success")
+    flash("Thanks! Dees will confirm your transfer shortly.", "success")
     return redirect(url_for("job_thread", job_id=job_id))
 
 
@@ -9201,7 +9430,7 @@ def confirm_transfer(job_id):
 
 @app.route("/order/<int:order_id>/cancel", methods=["POST"])
 def cancel_order(order_id):
-    """Client cancels a catalog order that Andy hasn't fulfilled yet; the coins go back to their wallet."""
+    """Client cancels a catalog order that Dees hasn't fulfilled yet; the coins go back to their wallet."""
     user = require_login()
     if not user or not is_customer(user):
         return redirect(url_for("home"))
@@ -9898,8 +10127,15 @@ def update_product(product_id):
                          (clean_product_image(stored) if request.form.get("clean_bg") else stored, product_id))
         else:
             flash("The new photo wasn't accepted (use a real JPG, PNG or WEBP).", "error")
-    conn.execute("UPDATE products SET price = ?, style = ?, colours_json = ? WHERE id = ?",
+    conn.execute("UPDATE products SET price = ?, style = ?, colours_json = ?, seed_locked = 1 WHERE id = ?",
                  (price, _clean_short(request.form.get("style", "")), _parse_colour_prices(request.form), product_id))
+    name = _clean_short(request.form.get("name", ""), 120)
+    if name:
+        category = request.form.get("category", "")
+        conn.execute("UPDATE products SET name = ?, description = ? WHERE id = ?",
+                     (name, request.form.get("description", "").strip()[:600], product_id))
+        if category in PRODUCT_CATEGORIES:
+            conn.execute("UPDATE products SET category = ? WHERE id = ?", (category, product_id))
     conn.commit()
     conn.close()
     flash("Product updated.", "success")
@@ -9908,7 +10144,7 @@ def update_product(product_id):
 
 @app.route("/catalogue/request/<int:product_id>", methods=["GET", "POST"])
 def quote_request(product_id):
-    """Browse -> choose a product -> specifications -> sent to Andy. No price is calculated for the client."""
+    """Browse -> choose a product -> specifications -> sent to Dees. No price is calculated for the client."""
     user = current_user()
     if not user:
         flash("Please log in or create an account to send a request.", "login_error")
@@ -9954,7 +10190,7 @@ def quote_request(product_id):
     if form["burglary"] not in dict(BURGLARY_OPTIONS):
         return page(form, "Please choose with or without burglary protection.", 400)
     if not form["glass"]:
-        return page(form, "Please tell us the glass you prefer, for example Clear, Frosted or Tinted.", 400)
+        return page(form, "Please tell us the glass colour you prefer, for example Clear, Frosted, Tinted or Bronze.", 400)
     if not form["location"]:
         return page(form, "Please tell us the area where it will be delivered and fitted.", 400)
     if _login_rate_limited(f"quote:{user['id']}"):
@@ -9963,7 +10199,8 @@ def quote_request(product_id):
     colour_label = form["colour_other"] if form["colour"] == "Other" else form["colour"]
     shown = next((c["price"] for c in prod["colour_options"] if c["name"] == form["colour"] and c["price"]), None) or (prod["price"] if prod["price"] > 0 else None)
     lines = ["Quote request from the catalogue",
-             f"Product: {prod['name']} ({prod['category']}{', ' + prod['style'] if prod.get('style') else ''}) - catalogue item #{prod['id']}",
+             f"Product: {prod['name']} ({prod['category']}{', ' + prod['style'] if prod.get('style') else ''}) - catalogue item #{prod['id']}"]
+    lines += [
              f"Standard price shown to the client: {'N{:,}'.format(shown) if shown else 'price on request'} (not a final price)",
              f"Colour: {colour_label}", f"Thickness: {labels[form['thickness']]}",
              f"Size (client's own measurement, not verified): {width:g} wide x {height:g} high, in {dict(SIZE_UNITS)[form['unit']]}",
@@ -9990,7 +10227,7 @@ def quote_request(product_id):
             stored, kind = _save_attachment(f, ATTACHMENTS_UPLOAD_DIR)
             if stored:
                 conn.execute("INSERT INTO job_attachments (job_id, filename, kind) VALUES (?, ?, ?)", (job_id, stored, kind))
-        _post_system_message(conn, job_id, "Request submitted. Andy will review your specifications and reply in this chat with the final price, transport and any other costs. Nothing has been charged.")
+        _post_system_message(conn, job_id, "Request submitted. Dees will review your specifications and reply in this chat with the final price, transport and any other costs. Nothing has been charged.")
         conn.commit()
         conn.close()
     except Exception as exc:
@@ -10003,7 +10240,70 @@ def quote_request(product_id):
         return page(form, "Sorry, we could not send your request just now and nothing was submitted. Please try again.", 500)
     _record_login_attempt(f"quote:{user['id']}")
     _notify_owner_new_request(user, {"id": job_id, "title": title, "category": category, "customer_id": user["id"], "artisan_id": None}, description, "quote request")
-    flash("Your request has been sent. Andy will reply in this chat with the final price, transport and any other costs.", "success")
+    flash("Your request has been sent. Dees will reply in this chat with the final price, transport and any other costs.", "success")
+    return redirect(url_for("job_thread", job_id=job_id))
+
+
+@app.route("/catalogue/ask/<int:product_id>", methods=["POST"])
+def ask_about_product(product_id):
+    """The client asks the owner about a catalogue product: a chat message with the product photo attached."""
+    user = current_user()
+    if not user:
+        flash("Please log in or create an account to ask about a product.", "login_error")
+        return redirect(url_for("home") + "#login")
+    if not is_customer(user):
+        flash("Questions are sent from client accounts.", "error")
+        return redirect(url_for("catalog"))
+    conn = get_db()
+    row = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    if not row:
+        conn.close()
+        return _error_response(404, "Product not found", "That product isn't in the catalogue any more.", "🔎")
+    if _message_flood(user["id"]):
+        conn.close()
+        flash("You're sending messages very fast. Please wait a moment.", "error")
+        return redirect(url_for("catalog"))
+    prod = _product_dict(row)
+    img = prod.get("image_filename") or ""
+    attachment, kind = "", ""
+    if img:
+        kind = "image"
+        if img.startswith(("http", "/static/")):
+            attachment = img
+        else:
+            try:
+                import shutil, uuid
+                ext = os.path.splitext(img)[1] or ".jpg"
+                attachment = f"ask_{uuid.uuid4().hex[:12]}{ext}"
+                shutil.copyfile(os.path.join(PRODUCTS_UPLOAD_DIR, img), os.path.join(ATTACHMENTS_UPLOAD_DIR, attachment))
+            except Exception:
+                attachment, kind = "", ""
+    lines = [f"Hello, I would like to ask about this product: {prod['name']} ({prod['category']}).", prod.get("description") or "", f"Catalogue item #{prod['id']}"]
+    text = "\n".join(l for l in lines if l)
+    title = f"Question: {prod['name']}"[:120]
+    category = prod["category"] if prod["category"] in JOB_CATEGORIES else "Other"
+    job = conn.execute("SELECT * FROM jobs WHERE customer_id=? AND title=? AND status != 'cancelled' ORDER BY id DESC LIMIT 1", (user["id"], title)).fetchone()
+    new_job = job is None
+    if new_job:
+        cur = conn.execute("INSERT INTO jobs (customer_id, title, description, category, track, status) VALUES (?, ?, ?, ?, 'standard', 'submitted')",
+                           (user["id"], title, text, category))
+        job_id = cur.lastrowid
+        _post_system_message(conn, job_id, "Your question was sent to Dees with the product photo. Dees will reply in this chat.")
+    else:
+        job_id = job["id"]
+    conn.execute("INSERT INTO messages (job_id, sender_id, sender_role, text, attachment_filename, attachment_kind, read_by_owner, read_by_customer, read_by_artisan) VALUES (?, ?, 'customer', ?, ?, ?, 0, 1, 0)",
+                 (job_id, user["id"], text, attachment, kind))
+    conn.commit()
+    jobd = dict(conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone())
+    conn.close()
+    try:
+        if new_job:
+            _notify_owner_new_request(user, jobd, text, "product question")
+        else:
+            _notify_owner_of_message(user, jobd, text, kind)
+    except Exception as exc:
+        print("[ANDY] Ask alert failed:", exc)
+    flash("Your question was sent to Dees with the product photo.", "success")
     return redirect(url_for("job_thread", job_id=job_id))
 
 
@@ -10025,7 +10325,7 @@ def add_to_cart(product_id):
         quantity = 1
     if product["price"] <= 0:
         conn.close()
-        flash("This item is priced on request. Tell Andy what you need and we will quote you.", "success")
+        flash("This item is priced on request. Tell Dees what you need and we will quote you.", "success")
         return redirect(url_for("request_service", category=product["category"]))
     amount = product["price"] * quantity
     conn.execute(
@@ -10103,7 +10403,7 @@ def checkout_cart():
                  (user["id"], "Catalog order (held in escrow)", -total))
     conn.commit()
     conn.close()
-    flash("Order placed! Payment held until Andy fulfills it.", "success")
+    flash("Order placed! Payment held until Dees fulfills it.", "success")
     return redirect(url_for("cart"))
 
 
@@ -10181,7 +10481,7 @@ def delete_product(product_id):
         return redirect(url_for("home"))
     conn = get_db()
     row = conn.execute("SELECT * FROM products WHERE id=?", (product_id,)).fetchone()
-    if row and row["image_filename"] and not row["image_filename"].startswith("http"):
+    if row and row["image_filename"] and not row["image_filename"].startswith(("http", "/static/")):
         try:
             os.remove(os.path.join(PRODUCTS_UPLOAD_DIR, row["image_filename"]))
         except OSError:
@@ -10190,6 +10490,11 @@ def delete_product(product_id):
         try:
             os.remove(os.path.join(PRODUCTS_UPLOAD_DIR, row["video_url"]))
         except OSError:
+            pass
+    if row and row["seed_key"]:
+        try:
+            conn.execute("INSERT INTO app_flags (name) VALUES (?)", ("seed_deleted:" + row["seed_key"],))
+        except Exception:
             pass
     conn.execute("DELETE FROM products WHERE id=?", (product_id,))
     conn.commit()
@@ -10246,7 +10551,7 @@ def reels():
     vlist = []
     for r in rows:
         v = dict(r)
-        v["artisan_name"] = v["artisan_name"] or "Andy Team"
+        v["artisan_name"] = v["artisan_name"] or "Dees Team"
         v["like_count"] = conn.execute("SELECT COUNT(*) c FROM video_likes WHERE video_id=?", (v["id"],)).fetchone()["c"]
         v["comment_count"] = conn.execute("SELECT COUNT(*) c FROM video_comments WHERE video_id=?", (v["id"],)).fetchone()["c"]
         v["liked_by_me"] = bool(user) and conn.execute("SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?", (v["id"], user["id"] if user else -1)).fetchone() is not None
@@ -10320,7 +10625,7 @@ def my_collection():
     """, (user["id"],)).fetchall()
     videos = [dict(r) for r in rows]
     for v in videos:
-        v["artisan_name"] = v["artisan_name"] or "Andy Team"
+        v["artisan_name"] = v["artisan_name"] or "Dees Team"
     conn.close()
     return render_template("my_collection.html", user=user, videos=videos, active_page="my_collection", auto_open_auth=False)
 
@@ -10333,7 +10638,7 @@ def tipped_videos():
     vlist = []
     for r in rows:
         v = dict(r)
-        v["artisan_name"] = v["artisan_name"] or "Andy Team"
+        v["artisan_name"] = v["artisan_name"] or "Dees Team"
         vlist.append(v)
     social = _social_data(conn, "tipped", [v["id"] for v in vlist], user)
     conn.close()
@@ -10442,11 +10747,11 @@ def pro_page():
             conn.close()
             flash("Couldn't upgrade. You may already be Pro, or your balance is too low.", "error")
             return redirect(url_for("pro_page"))
-        conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Upgraded to Andy Pro', ?)",
+        conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Upgraded to Dees Pro', ?)",
                      (user["id"], -PRO_MEMBERSHIP_COST))
         conn.commit()
         conn.close()
-        flash("Welcome to Andy Pro! ⭐", "success")
+        flash("Welcome to Dees Pro! ⭐", "success")
         return redirect(url_for("pro_page"))
     return render_template("pro.html", user=user, pro_cost=PRO_MEMBERSHIP_COST,
                             active_page="pro", auto_open_auth=False)
@@ -10457,7 +10762,7 @@ def pro_page():
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# FEED — "today's aluminium fact" posts by Andy, with comments / product questions from signed-in users.
+# FEED — "today's aluminium fact" posts by Dees, with comments / product questions from signed-in users.
 # Switch it on or off in Site Controls. Everyone (even visitors without an account) can read it.
 # ---------------------------------------------------------------------------
 
@@ -10468,6 +10773,8 @@ def _inject_feed_flag():
         logo = sc.get("logo_url") or ""
         if logo and not logo.startswith("http"):
             logo = url_for("static", filename=f"uploads/logo/{logo}")
+        if not logo:  # built-in Dees logo until another one is uploaded in the admin
+            logo = url_for("static", filename="brand/logo.png")
         return {"feed_enabled": bool(sc.get("feed_enabled", 1)), "brand_logo": logo,
                 "measure_enabled": bool(sc.get("measure_enabled", 1)), "catalog_enabled": bool(sc.get("catalog_enabled", 1)),
                 "reels_enabled": bool(sc.get("reels_enabled", 1)), "tipped_enabled": bool(sc.get("tipped_videos_enabled", 1))}
@@ -10590,7 +10897,7 @@ def works():
     user = current_user()
     if request.method == "POST":
         if not is_owner(user):
-            flash("Only Andy can post completed works.", "error")
+            flash("Only Dees can post completed works.", "error")
             return redirect(url_for("works"))
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
@@ -10783,7 +11090,7 @@ def delete_work(work_id):
 
 # ---------------------------------------------------------------------------
 # OUR WORK — owner uploads + artisan submissions reviewed by the owner.
-# Artisan work only goes live after approval, and is shown as ANDY's work
+# Artisan work only goes live after approval, and is shown as DEES's work
 # (no artisan name is ever shown to the public).
 # ---------------------------------------------------------------------------
 WORK_CATEGORIES = ["Windows", "Doors", "Partitions", "Gates & Rails", "Other"]
@@ -10903,7 +11210,7 @@ def artisan_work():
         if not title or not files:
             flash("Add a title and at least one photo.", "error")
         elif waiting >= 10:
-            flash("You have 10 items waiting for review. Please wait for Andy to review them first.", "error")
+            flash("You have 10 items waiting for review. Please wait for Dees to review them first.", "error")
         else:
             cur = conn.execute(
                 "INSERT INTO work_posts (title, description, category, status, submitted_by) VALUES (?, ?, ?, 'pending', ?)",
@@ -10916,7 +11223,7 @@ def artisan_work():
             else:
                 conn.commit()
                 _notify_work_submitted(user, title)
-                flash("Sent to Andy for review. It goes live once approved.", "success")
+                flash("Sent to Dees for review. It goes live once approved.", "success")
         conn.close()
         return redirect(url_for("artisan_work"))
     mine = _load_work_posts(conn, "work_posts.submitted_by = ?", (user["id"],))
@@ -10968,7 +11275,7 @@ def paystack_initiate(naira_amount):
     if not user:
         return redirect(url_for("home"))
     if not paystack_configured():
-        flash("Online top-up isn't switched on yet. Please contact Andy.", "error")
+        flash("Online top-up isn't switched on yet. Please contact Dees.", "error")
         return redirect(url_for("wallet"))
     if naira_amount < 100 or naira_amount > 1000000:
         flash("Please choose an amount between ₦100 and ₦1,000,000.", "error")
@@ -11092,7 +11399,7 @@ def settings_verify():
     conn.execute("INSERT INTO identity_checks (user_id, q1, a1, q2, a2, secret) VALUES (?, ?, ?, ?, ?, ?)",
                  (user["id"], q1, generate_password_hash(a1), q2, generate_password_hash(a2), generate_password_hash(secret)))
     conn.commit(); conn.close()
-    flash("Saved. Your answers are stored scrambled, so nobody (including Andy) can read them.", "success")
+    flash("Saved. Your answers are stored scrambled, so nobody (including Dees) can read them.", "success")
     return redirect(url_for("settings") + "#verify")
 
 
