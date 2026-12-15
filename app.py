@@ -142,7 +142,7 @@ def check_csrf():
             return redirect(_same_site_referrer(url_for("home")))
 
 
-_SITE_CONTROL_EXEMPT_ENDPOINTS = {
+_SITE_CONTROL_EXEMPT_ENDPOINTS = {"builtin_image", 
     "healthz", "icon_png", "favicon_ico", "og_image", "web_manifest", "robots_txt", "sitemap_xml",
     "login", "logout", "login_google", "google_callback", "static", "style_css",
     "admin_site", "admin_controls", "admin_dashboard", "admin_artisans", "add_artisan",
@@ -938,8 +938,7 @@ def _logo_image():
         return _logo_cache[value].copy()
     try:
         if value == "@builtin":
-            with open(os.path.join(BASE_DIR, "static", "brand", "logo.png"), "rb") as fh:
-                data = fh.read()
+            data = _builtin_image_bytes("logo.png") or b""
         elif value.startswith("http"):
             data = requests.get(value, timeout=15).content
         else:
@@ -1469,6 +1468,25 @@ def _add_column_if_missing(conn, table, column, coldef):
         cols.append(column)
 
 
+try:
+    from catalogue_images import IMAGES as _BUILTIN_IMAGES
+except Exception:  # file not uploaded: fall back to the static/ folders
+    _BUILTIN_IMAGES = {}
+
+
+def _builtin_image_bytes(name):
+    import base64
+    raw = _BUILTIN_IMAGES.get(name)
+    if raw:
+        return base64.b64decode(raw if isinstance(raw, str) else "".join(raw))
+    for folder in ("catalogue", "brand"):
+        path = os.path.join(BASE_DIR, "static", folder, name)
+        if os.path.isfile(path):
+            with open(path, "rb") as fh:
+                return fh.read()
+    return None
+
+
 BUILTIN_CATALOGUE = [
     # (category, name, type, description: only frame colour and glass colour, image file)
     ("Partitions", "Toilet partition", "", "Frame: White · Board and door: White", "part-white.jpg"),
@@ -1765,8 +1783,10 @@ def init_db():
     # a product edited or removed in the admin is left alone from then on, so the admin always has the last word.
     try:
         conn.execute("CREATE TABLE IF NOT EXISTS app_flags (name TEXT PRIMARY KEY)")
+        conn.execute("UPDATE products SET image_filename = '/cimg/' || seed_key WHERE seed_key != '' AND image_filename LIKE '/static/catalogue/%'")
+        conn.execute("UPDATE products SET image_filename = '/cimg/' || SUBSTR(image_filename, 19), seed_key = SUBSTR(image_filename, 19) WHERE image_filename LIKE '/static/catalogue/%'")
         for cat, name, style, desc, img in BUILTIN_CATALOGUE:
-            path = "/static/catalogue/" + img
+            path = "/cimg/" + img
             row = conn.execute("SELECT id, seed_locked FROM products WHERE seed_key=? OR image_filename=? ORDER BY id LIMIT 1", (img, path)).fetchone()
             if row is None:
                 if not conn.execute("SELECT 1 FROM app_flags WHERE name=?", ("seed_deleted:" + img,)).fetchone():
@@ -7987,7 +8007,7 @@ app.jinja_env.globals.update(finishes=lambda: FINISHES, finish_hex=lambda n: fin
 def photo_url_filter(value, folder):
     if not value:
         return ""
-    if value.startswith("http://") or value.startswith("https://") or value.startswith("/static/"):
+    if value.startswith("http://") or value.startswith("https://") or value.startswith(("/static/", "/cimg/")):
         return value
     return url_for("static", filename=f"uploads/{folder}/{value}")
 
@@ -10244,6 +10264,19 @@ def quote_request(product_id):
     return redirect(url_for("job_thread", job_id=job_id))
 
 
+@app.route("/cimg/<path:name>")
+def builtin_image(name):
+    """Serves the photos and logo that ship inside the app, so they never depend on uploaded folders."""
+    name = os.path.basename(name)
+    data = _builtin_image_bytes(name)
+    if data is None:
+        return ("", 404)
+    mime = "image/png" if name.endswith(".png") else "image/jpeg"
+    resp = Response(data, mimetype=mime)
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
 @app.route("/catalogue/ask/<int:product_id>", methods=["POST"])
 def ask_about_product(product_id):
     """The client asks the owner about a catalogue product: a chat message with the product photo attached."""
@@ -10268,7 +10301,7 @@ def ask_about_product(product_id):
     attachment, kind = "", ""
     if img:
         kind = "image"
-        if img.startswith(("http", "/static/")):
+        if img.startswith(("http", "/static/", "/cimg/")):
             attachment = img
         else:
             try:
@@ -10481,7 +10514,7 @@ def delete_product(product_id):
         return redirect(url_for("home"))
     conn = get_db()
     row = conn.execute("SELECT * FROM products WHERE id=?", (product_id,)).fetchone()
-    if row and row["image_filename"] and not row["image_filename"].startswith(("http", "/static/")):
+    if row and row["image_filename"] and not row["image_filename"].startswith(("http", "/static/", "/cimg/")):
         try:
             os.remove(os.path.join(PRODUCTS_UPLOAD_DIR, row["image_filename"]))
         except OSError:
@@ -10774,7 +10807,7 @@ def _inject_feed_flag():
         if logo and not logo.startswith("http"):
             logo = url_for("static", filename=f"uploads/logo/{logo}")
         if not logo:  # built-in Dees logo until another one is uploaded in the admin
-            logo = url_for("static", filename="brand/logo.png")
+            logo = "/cimg/logo.png"
         return {"feed_enabled": bool(sc.get("feed_enabled", 1)), "brand_logo": logo,
                 "measure_enabled": bool(sc.get("measure_enabled", 1)), "catalog_enabled": bool(sc.get("catalog_enabled", 1)),
                 "reels_enabled": bool(sc.get("reels_enabled", 1)), "tipped_enabled": bool(sc.get("tipped_videos_enabled", 1))}
