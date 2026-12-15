@@ -148,7 +148,7 @@ _SITE_CONTROL_EXEMPT_ENDPOINTS = {"builtin_image",
     "admin_site", "admin_controls", "admin_dashboard", "admin_artisans", "add_artisan",
     "toggle_artisan", "admin_jobs", "admin_chats", "job_thread", "post_job_message",
     "admin_update_job", "settings", "forgot_password", "reset_password",
-    "service_worker", "resend_webhook", "about_art", "services", "push_icon", "push_key", "push_subscribe", "push_unsubscribe", "set_mode", "terms", "privacy", "staff_login",
+    "service_worker", "resend_webhook", "about_art", "services", "push_icon", "push_key", "push_subscribe", "push_unsubscribe", "set_mode", "terms", "privacy", "staff_login", "staff_key",
 }
 
 
@@ -826,7 +826,7 @@ button{width:100%;padding:14px;border:none;border-radius:10px;background:#22C55E
 <h1>Staff login</h1><p>For the DEES owner and team.</p>__ERR__
 <input type="email" name="email" placeholder="Email" value="__EMAIL__" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
 <div style="position:relative"><input type="password" id="pw" name="password" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding-right:64px" required><button type="button" id="pwt" style="position:absolute;right:6px;top:6px;width:auto;padding:8px 10px;margin:0;background:transparent;color:#22C55E;font-size:13px" onclick="var i=document.getElementById('pw');var s=i.type==='password';i.type=s?'text':'password';this.textContent=s?'Hide':'Show'">Show</button></div>
-<button type="submit">Log in</button><p style="margin-top:14px"><a href="/forgot-password">Forgot password?</a></p></form></body></html>"""
+<button type="submit">Log in</button><p style="margin-top:14px"><a href="/forgot-password">Forgot password?</a> &nbsp;·&nbsp; <a href="/staff-key">Use admin key</a></p></form></body></html>"""
 
 
 @app.route("/staff-login")
@@ -836,6 +836,46 @@ def staff_login():
     html = (STAFF_LOGIN_HTML.replace("__TOKEN__", get_csrf_token()).replace("__ERR__", err_html)
             .replace("__EMAIL__", escape(session.get("login_email", ""))))
     return Response(html, mimetype="text/html")
+
+
+STAFF_KEY_HTML = STAFF_LOGIN_HTML.split("<body>")[0].replace("DEES staff login", "DEES admin key") + """<body><form class="box" method="POST" action="/staff-key"><input type="hidden" name="csrf_token" value="__TOKEN__">
+<h1>Admin key</h1><p>Second way in for the DEES owner. Use the ADMIN_KEY you set on Render.</p>__ERR__
+<input type="password" name="key" placeholder="Admin key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<button type="submit">Open admin</button><p style="margin-top:14px"><a href="/staff-login">Use email and password instead</a></p></form></body></html>"""
+
+
+def _staff_key_page(err=""):
+    err_html = f'<div class="err" role="alert">{escape(err)}</div>' if err else ""
+    return Response(STAFF_KEY_HTML.replace("__TOKEN__", get_csrf_token()).replace("__ERR__", err_html), mimetype="text/html")
+
+
+@app.route("/staff-key", methods=["GET", "POST"])
+def staff_key():
+    """Second way into the admin: a secret key kept only in Render's environment (ADMIN_KEY). Off unless the key is set."""
+    expected = os.environ.get("ADMIN_KEY", "").strip()
+    if len(expected) < 12:
+        return ("Not found", 404)
+    if request.method == "GET":
+        return _staff_key_page()
+    ip_key = f"adminkey:{request.remote_addr}"
+    if _login_rate_limited(ip_key, 8):
+        return _staff_key_page(f"Too many tries. Wait {LOGIN_LOCKOUT_SECONDS // 60} minutes, then try again.")
+    given = request.form.get("key", "").strip()
+    if not pysecrets.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        _record_login_attempt(ip_key)
+        return _staff_key_page("That key is not right.")
+    owner_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    conn = get_db()
+    user = conn.execute("SELECT * FROM users WHERE LOWER(email) = ? AND role = 'owner'", (owner_email,)).fetchone() if owner_email else None
+    if not user:
+        user = conn.execute("SELECT * FROM users WHERE role = 'owner' ORDER BY id LIMIT 1").fetchone()
+    conn.close()
+    if not user:
+        return _staff_key_page("No owner account exists yet.")
+    session.pop("login_email", None)
+    session["user_id"] = user["id"]
+    flash("Welcome back. Change your password in Settings if you forgot it.", "success")
+    return redirect(url_for("home"))
 
 
 @app.route("/mode", methods=["POST"])
@@ -1804,13 +1844,13 @@ def init_db():
     # must be set before going live; the fallback values below are for local
     # testing only and print a loud warning so they're never mistaken for safe
     # production defaults.
-    owner_email = os.environ.get("ADMIN_EMAIL", "danny@andy.local")
+    owner_email = os.environ.get("ADMIN_EMAIL", "danny@andy.local").strip().lower()
     owner_password = os.environ.get("ADMIN_PASSWORD")
     using_fallback_password = owner_password is None
     if using_fallback_password:
         owner_password = pysecrets.token_urlsafe(10)   # random, shown once in the server log
 
-    existing_owner_row = conn.execute("SELECT * FROM users WHERE email = ?", (owner_email,)).fetchone()
+    existing_owner_row = conn.execute("SELECT * FROM users WHERE LOWER(email) = ?", (owner_email,)).fetchone()
     if existing_owner_row is None:
         conn.execute(
             "INSERT INTO users (name, email, email_key, password_hash, role, wallet, referral_code) "
@@ -1827,7 +1867,7 @@ def init_db():
             print(f"[ANDY] Seeded admin/owner login -> email: {owner_email}")
     elif existing_owner_row["role"] != "owner":
         # Leftover account from an older version of this app with the same email — upgrade it in place.
-        conn.execute("UPDATE users SET role = 'owner' WHERE email = ?", (owner_email,))
+        conn.execute("UPDATE users SET role = 'owner' WHERE LOWER(email) = ?", (owner_email,))
         conn.commit()
         print(f"[ANDY] Upgraded existing account for {owner_email} to the 'owner' role.")
 
@@ -8439,7 +8479,7 @@ def login():
         return _login_fail(f"Too many login attempts. Please wait {LOGIN_LOCKOUT_SECONDS // 60} minutes, then try again.", email, staff)
 
     conn = get_db()
-    user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    user = conn.execute("SELECT * FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
     conn.close()
     if not user:
         _record_login_attempt(rate_key); _record_login_attempt(ip_key)
