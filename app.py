@@ -1434,7 +1434,8 @@ class _PGConnWrapper:
         return _pg_has_id[table]
 
     def execute(self, query, params=()):
-        q = query.replace("?", "%s")
+        # psycopg2 treats every % as a placeholder, so a literal % (LIKE 'http%') must be doubled; only our own %s stays.
+        q = re.sub(r"%(?!s)", "%%", query.replace("?", "%s"))
         is_insert = q.strip().lower().startswith("insert into")
         m = re.match(r"\s*insert\s+into\s+([A-Za-z_][A-Za-z0-9_]*)", q, re.I) if is_insert else None
         wants_id = bool(m) and self._table_has_id(m.group(1).lower())
