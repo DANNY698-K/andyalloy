@@ -1,4 +1,4 @@
-from flask import g, Flask, render_template, request, redirect, url_for, session, flash, Response, send_from_directory, jsonify, get_flashed_messages, render_template_string
+from flask import has_request_context, g, Flask, render_template, request, redirect, url_for, session, flash, Response, send_from_directory, jsonify, get_flashed_messages, render_template_string
 from markupsafe import escape
 from jinja2 import DictLoader
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -39,6 +39,18 @@ else:
     print("[ANDY] WARNING: no SECRET_KEY environment variable set — using a "
           "temporary random key for this run. Sessions will reset on every "
           "restart. Set SECRET_KEY as an environment variable before going live.")
+
+
+@app.teardown_appcontext
+def _close_shared_db(exc=None):
+    shared = g.pop("_pg_shared", None)
+    if shared is not None:
+        try:
+            if exc is not None:
+                shared._conn.rollback()
+        except Exception:
+            pass
+        shared._really_close()
 
 # ---------------------------------------------------------------------------
 # SECURITY HARDENING
@@ -1417,8 +1429,9 @@ _pg_has_id = {}
 
 
 class _PGConnWrapper:
-    def __init__(self, pg_conn):
+    def __init__(self, pg_conn, shared=False):
         self._conn = pg_conn
+        self._shared = shared  # one connection reused for a whole web request; closed when the request ends
 
     def _table_has_id(self, table):
         if table in _PG_NO_ID_TABLES:
@@ -1442,7 +1455,15 @@ class _PGConnWrapper:
         if is_insert and wants_id and "returning" not in q.lower():
             q = q.rstrip().rstrip(";") + " RETURNING id"
         cur = self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-        cur.execute(q, params)
+        try:
+            cur.execute(q, params)
+        except Exception:
+            if self._shared:
+                try:
+                    self._conn.rollback()  # a failed statement must not poison the rest of the request
+                except Exception:
+                    pass
+            raise
         wrapped = _PGCursorWrapper(cur)
         if is_insert and wants_id:
             try:
@@ -1463,13 +1484,28 @@ class _PGConnWrapper:
         self._conn.rollback()
 
     def close(self):
+        if self._shared:
+            return  # the request-wide connection is closed once, at the end of the request
         self._conn.close()
+
+    def _really_close(self):
+        try:
+            self._conn.close()
+        except Exception:
+            pass
 
 
 def get_db():
     if supabase_db_configured():
-        pg_conn = psycopg2.connect(SUPABASE_DB_URL)
-        return _PGConnWrapper(pg_conn)
+        # Every page used to open 2 to 8 separate connections to Supabase, and each one costs a slow round trip.
+        # Inside a web request we now open one and reuse it.
+        if has_request_context():
+            shared = g.get("_pg_shared")
+            if shared is None or getattr(shared._conn, "closed", 0):
+                shared = _PGConnWrapper(psycopg2.connect(SUPABASE_DB_URL), shared=True)
+                g._pg_shared = shared
+            return shared
+        return _PGConnWrapper(psycopg2.connect(SUPABASE_DB_URL))
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -10071,19 +10107,28 @@ SOCIAL_KINDS = {"product": ("products", "catalog_enabled"), "tipped": ("videos",
 
 
 def _social_data(conn, kind, ids, user):
-    data = {}
-    for i in ids:
-        likes = conn.execute("SELECT COUNT(*) AS c FROM item_likes WHERE kind=? AND item_id=?", (kind, i)).fetchone()["c"]
-        liked = bool(user and conn.execute("SELECT 1 FROM item_likes WHERE kind=? AND item_id=? AND user_id=?", (kind, i, user["id"])).fetchone())
-        agg = conn.execute("SELECT AVG(rating) AS a, COUNT(*) AS c FROM item_ratings WHERE kind=? AND item_id=?", (kind, i)).fetchone()
-        mine = conn.execute("SELECT rating FROM item_ratings WHERE kind=? AND item_id=? AND user_id=?", (kind, i, user["id"])).fetchone() if user else None
-        comments = [dict(c) for c in conn.execute(
+    """Likes, ratings and comments for many items using 5 queries in total (it used to run 5 per item, one item at a time)."""
+    ids = list(ids)
+    data = {i: {"likes": 0, "liked": False, "avg": 0.0, "rating_count": 0, "my_rating": 0, "comments": []} for i in ids}
+    if not ids:
+        return data
+    ph = ",".join("?" * len(ids))
+    for r in conn.execute(f"SELECT item_id, COUNT(*) AS c FROM item_likes WHERE kind=? AND item_id IN ({ph}) GROUP BY item_id", [kind] + ids).fetchall():
+        data[r["item_id"]]["likes"] = r["c"]
+    for r in conn.execute(f"SELECT item_id, AVG(rating) AS a, COUNT(*) AS c FROM item_ratings WHERE kind=? AND item_id IN ({ph}) GROUP BY item_id", [kind] + ids).fetchall():
+        data[r["item_id"]]["avg"] = float(r["a"] or 0)
+        data[r["item_id"]]["rating_count"] = r["c"]
+    if user:
+        for r in conn.execute(f"SELECT item_id FROM item_likes WHERE kind=? AND user_id=? AND item_id IN ({ph})", [kind, user["id"]] + ids).fetchall():
+            data[r["item_id"]]["liked"] = True
+        for r in conn.execute(f"SELECT item_id, rating FROM item_ratings WHERE kind=? AND user_id=? AND item_id IN ({ph})", [kind, user["id"]] + ids).fetchall():
+            data[r["item_id"]]["my_rating"] = r["rating"]
+    for c in conn.execute(
             "SELECT item_comments.*, users.name AS name, users.role AS role FROM item_comments JOIN users ON users.id = item_comments.user_id "
-            "WHERE kind=? AND item_id=? ORDER BY item_comments.id", (kind, i)).fetchall()]
-        for c in comments:
-            c["created_at"] = str(c.get("created_at") or "")[:16]
-        data[i] = {"likes": likes, "liked": liked, "avg": float(agg["a"] or 0), "rating_count": agg["c"],
-                   "my_rating": mine["rating"] if mine else 0, "comments": comments}
+            f"WHERE kind=? AND item_id IN ({ph}) ORDER BY item_comments.id", [kind] + ids).fetchall():
+        c = dict(c)
+        c["created_at"] = str(c.get("created_at") or "")[:16]
+        data[c["item_id"]]["comments"].append(c)
     return data
 
 
