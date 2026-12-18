@@ -1514,6 +1514,29 @@ except Exception:  # file not uploaded: fall back to the static/ folders
     _BUILTIN_IMAGES = {}
 
 
+# Inspiration gallery: photos of other people's work that Dees can also build. Add a line here, put the file in
+# catalogue_images.py (name starting "insp-") and redeploy; or upload photos in Manage Catalog (admin) with no redeploy.
+# (image file, caption). Nothing is listed here until the owner sends the photos.
+INSPIRATION_BUILTIN = [
+    ("insp-1.jpg", "Casement window with glass bars · White frame · Blue glass"),
+    ("insp-2.jpg", "Casement window · White frame · Blue reflective glass"),
+    ("insp-3.jpg", "Slim tall window · Grey frame · Blue glass"),
+    ("insp-4.jpg", "Three-panel casement window · Black frame · Grey glass"),
+]
+
+
+def get_inspiration():
+    items = [{"id": 0, "src": "/cimg/" + img, "caption": cap} for img, cap in INSPIRATION_BUILTIN]
+    try:
+        conn = get_db()
+        for r in conn.execute("SELECT * FROM inspiration ORDER BY id DESC").fetchall():
+            items.append({"id": r["id"], "src": photo_url_filter(r["image"], "products"), "caption": r["caption"] or ""})
+        conn.close()
+    except Exception:
+        pass
+    return items
+
+
 def _builtin_image_bytes(name):
     import base64
     raw = _BUILTIN_IMAGES.get(name)
@@ -1764,6 +1787,7 @@ def init_db():
     _add_column_if_missing(conn, "site_content", "logo_url", "TEXT DEFAULT ''")
     conn.execute("CREATE TABLE IF NOT EXISTS fact_posts (id {idc}, body TEXT NOT NULL, image TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)".replace("{idc}", "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"))
     _idc = "SERIAL PRIMARY KEY" if supabase_db_configured() else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    conn.execute(f"CREATE TABLE IF NOT EXISTS inspiration (id {_idc}, image TEXT NOT NULL, caption TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS item_likes (kind TEXT NOT NULL, item_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (kind, item_id, user_id))")
     conn.execute("CREATE TABLE IF NOT EXISTS item_ratings (kind TEXT NOT NULL, item_id INTEGER NOT NULL, user_id INTEGER NOT NULL, rating INTEGER NOT NULL, PRIMARY KEY (kind, item_id, user_id))")
     conn.execute(f"CREATE TABLE IF NOT EXISTS item_comments (id {_idc}, kind TEXT NOT NULL, item_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
@@ -3129,15 +3153,23 @@ MORE_TEMPLATES_1 = {
 </section>
 
 {% set sr_cats = [] %}{% for c in ['Windows', 'Doors'] %}{% if showroom[c] %}{% set _ = sr_cats.append(c) %}{% endif %}{% endfor %}
-{% if sr_cats %}
+{% if sr_cats or inspiration %}
+{% set sr_tabs = sr_cats + (['__insp'] if inspiration else []) %}
 <section class="lp-section" id="showroom" style="padding-bottom:0;">
   <div class="lp-head reveal">
     <span class="lp-eyebrow">Showroom</span>
     <h2 class="lp-title">Windows &amp; doors</h2>
   </div>
-  <div class="sr-tabs" role="tablist">{% for c in sr_cats %}<button type="button" class="sr-tab{% if loop.first %} on{% endif %}" data-sr="{{ c }}" role="tab">{{ c }}</button>{% endfor %}</div>
+  <div class="sr-tabs" role="tablist">{% for c in sr_tabs %}<button type="button" class="sr-tab{% if loop.first %} on{% endif %}" data-sr="{{ c }}" role="tab">{{ 'Inspiration gallery' if c == '__insp' else c }}</button>{% endfor %}</div>
   {% for c in sr_cats %}<div class="hc-grid sr-pane" data-pane="{{ c }}"{% if not loop.first %} hidden{% endif %}>{% for p in showroom[c] %}{{ pcard(p) }}{% endfor %}</div>{% endfor %}
+  {% if inspiration %}<div class="sr-pane insp-pane" data-pane="__insp"{% if sr_cats %} hidden{% endif %}>
+    <div class="insp-head"><h3>Inspiration gallery</h3><p>What we can also offer</p></div>
+    <div class="insp-grid">{% for it in inspiration %}<figure class="insp-item"><img src="{{ it.src }}" alt="{{ it.caption or 'Inspiration' }}" loading="lazy" data-lightbox="inspo" data-caption="{{ it.caption }}">{% if it.caption %}<figcaption>{{ it.caption }}</figcaption>{% endif %}</figure>{% endfor %}</div>
+    <p class="insp-note">Examples from other projects. Dees can build something like these for you.</p>
+    <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('request_service') }}">Request something like this →</a></div>
+  </div>{% endif %}
   <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('catalog') }}">See the full catalogue →</a></div>
+  <script>(function(){var tabs=document.querySelectorAll('.sr-tab'),panes=document.querySelectorAll('.sr-pane');tabs.forEach(function(t){t.addEventListener('click',function(){tabs.forEach(function(x){x.classList.toggle('on',x===t);});panes.forEach(function(p){p.hidden=p.getAttribute('data-pane')!==t.getAttribute('data-sr');});});});})();</script>
 </section>
 {% endif %}
 {% endif %}
@@ -4544,6 +4576,16 @@ MORE_TEMPLATES_3 = {
 {%- endmacro %}
 
 <div class="section-title">🛒 Manage Catalog</div>
+
+<div class="post-composer" id="inspiration">
+  <div class="section-title" style="font-size:16px;">🖼️ Inspiration gallery</div>
+  <form method="POST" action="{{ url_for('add_inspiration') }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="file" name="images" accept=".jpg,.jpeg,.png,.webp" multiple required>
+    <input type="text" name="caption" maxlength="140" placeholder="Short caption for these photos (optional)">
+    <button class="btn btn-purple" type="submit">Add to Inspiration gallery</button>
+  </form>
+  {% for it in inspiration %}<div style="display:flex;gap:10px;align-items:center;margin-top:8px;"><img src="{{ it.src }}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;"><span style="flex:1;font-size:13px;">{{ it.caption or 'No caption' }}</span>{% if it.id %}<form method="POST" action="{{ url_for('delete_inspiration', item_id=it.id) }}" onsubmit="return confirm('Remove this photo?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline" type="submit">Remove</button></form>{% else %}<span style="font-size:11px;color:var(--text-muted);">in code</span>{% endif %}</div>{% endfor %}
+</div>
 
 <div class="post-composer">
   <form method="POST" action="{{ url_for('add_product') }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -7353,6 +7395,14 @@ body.dark-mode .svc-art { background: radial-gradient(ellipse at 50% 42%, rgba(3
 .sr-tabs { display: flex; gap: 8px; margin: 14px 0 6px; flex-wrap: wrap; }
 .sr-tab { border: 1px solid var(--border); background: var(--card-bg); color: var(--navy); border-radius: 999px; padding: 8px 18px; font-weight: 600; font-size: 14px; cursor: pointer; font-family: inherit; }
 .sr-tab.on { background: #1E3A8A; border-color: #1E3A8A; color: #fff; }
+.sr-pane[hidden] { display: none !important; }
+.insp-head { margin: 10px 0 12px; } .insp-head h3 { margin: 0; font-size: 18px; color: var(--navy); } .insp-head p { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: .03em; }
+.insp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.insp-item { margin: 0; border: 1.5px solid #16A34A; border-radius: 12px; overflow: hidden; background: var(--card-bg); box-shadow: 0 0 0 3px rgba(34,197,94,.14); }
+.insp-item img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; cursor: zoom-in; }
+.insp-item figcaption { padding: 6px 8px 8px; font-size: 12px; color: var(--text-muted); line-height: 1.35; }
+.insp-note { font-size: 12.5px; color: var(--text-muted); text-align: center; margin: 12px 0 0; }
+@media (min-width: 721px) { .insp-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; } }
 .ql-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
 .ql-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
 .ql-card.ql-top { border-color: #94A3B8; box-shadow: 0 0 0 1px #94A3B8 inset; }
@@ -8390,7 +8440,7 @@ def home():
     conn.close()
     return render_template("home.html", user=user, site=get_site_content(), hero_photos=get_hero_photos(), todays_fact=todays_fact,
                             recent_works=recent_works, about_slides=get_about_slides(), featured=get_featured_products(4),
-                            showroom=showroom, partition_showcase=partition_showcase,
+                            showroom=showroom, partition_showcase=partition_showcase, inspiration=get_inspiration(),
                             active_page="home", auto_open_auth=False)
 
 
@@ -10480,6 +10530,39 @@ def checkout_cart():
     return redirect(url_for("cart"))
 
 
+@app.route("/dashboard/inspiration/add", methods=["POST"])
+def add_inspiration():
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    files = [f for f in request.files.getlist("images") if f and f.filename]
+    caption = request.form.get("caption", "").strip()[:140]
+    added = 0
+    conn = get_db()
+    for f in files[:20]:
+        stored, kind = _save_attachment(f, PRODUCTS_UPLOAD_DIR)
+        if stored and kind == "image":
+            conn.execute("INSERT INTO inspiration (image, caption) VALUES (?, ?)", (stored, caption))
+            added += 1
+    conn.commit()
+    conn.close()
+    flash(f"{added} photo(s) added to the Inspiration gallery." if added else "No photo was added. Use JPG, PNG or WEBP.", "success" if added else "error")
+    return redirect(url_for("dashboard_catalog") + "#inspiration")
+
+
+@app.route("/dashboard/inspiration/delete/<int:item_id>", methods=["POST"])
+def delete_inspiration(item_id):
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db()
+    conn.execute("DELETE FROM inspiration WHERE id = ?", (item_id,))
+    conn.commit()
+    conn.close()
+    flash("Removed from the Inspiration gallery.", "success")
+    return redirect(url_for("dashboard_catalog") + "#inspiration")
+
+
 @app.route("/dashboard/catalog")
 def dashboard_catalog():
     user = require_owner()
@@ -10495,7 +10578,7 @@ def dashboard_catalog():
         WHERE product_orders.status != 'cart' ORDER BY product_orders.id DESC
     """).fetchall()
     conn.close()
-    return render_template("dashboard_catalog.html", user=user, products=products, orders=[dict(o) for o in orders],
+    return render_template("dashboard_catalog.html", inspiration=get_inspiration(), user=user, products=products, orders=[dict(o) for o in orders],
                             categories=PRODUCT_CATEGORIES, active_page="dashboard_catalog", auto_open_auth=False)
 
 
