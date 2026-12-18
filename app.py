@@ -1863,6 +1863,28 @@ def init_db():
         conn.commit()
     except Exception as exc:
         print("[ANDY] Catalogue seed skipped:", exc)
+        try:
+            conn.rollback()  # on Postgres a failed statement leaves the transaction aborted; clear it so start-up can go on
+        except Exception:
+            pass
+
+    # Supabase flags every public table without row level security as CRITICAL: its public Data API could then read them.
+    # This app never uses that API (it connects straight to Postgres as the table owner, which bypasses RLS), so turning RLS on
+    # with no policies closes the door without changing how the app works. New tables are covered on the next start.
+    if supabase_db_configured():
+        try:
+            rows = conn.execute("SELECT c.relname AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                                "WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity "
+                                "AND pg_get_userbyid(c.relowner) = current_user").fetchall()
+            for r in rows:
+                conn.execute('ALTER TABLE public."' + r["t"].replace('"', '""') + '" ENABLE ROW LEVEL SECURITY')
+            conn.commit()
+        except Exception as exc:
+            print("[ANDY] Could not enable row level security:", exc)
+            try:
+                conn.rollback()
+            except Exception:
+                pass
 
     # Owner credentials come from environment variables so the real production
     # password is never baked into the source code. ADMIN_EMAIL/ADMIN_PASSWORD
