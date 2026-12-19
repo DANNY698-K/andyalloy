@@ -2099,11 +2099,12 @@ PRODUCT_STYLES = ["Sliding window", "Fixed window", "Casement window", "Sliding 
 
 
 COMMON_COLOURS = {"Arctic White", "Urban Grey"}          # the colours the starting price applies to
-THICKNESS_OPTIONS = [("normal", "Normal"), ("semi", "Semi-thick"), ("thick", "Thick"), ("advise", "Not sure, please advise me")]
+THICKNESS_OPTIONS = [("normal", "Normal"), ("thick", "Thick"), ("advise", "Not sure, please advise me")]
+HINGE_OPTIONS = [("left-in", "Left, opens inward"), ("left-out", "Left, opens outward"), ("right-in", "Right, opens inward"), ("right-out", "Right, opens outward")]
 BURGLARY_OPTIONS = [("with", "With burglary protection"), ("without", "Without burglary protection")]
-SIZE_UNITS = [("ft", "feet"), ("in", "inches"), ("cm", "cm"), ("m", "metres")]
+SIZE_UNITS = [("mm", "millimetres (mm)"), ("ft", "feet"), ("in", "inches"), ("cm", "cm"), ("m", "metres")]
 GLASS_SUGGESTIONS = ["Clear", "Frosted", "Tinted (dark grey)", "Bronze", "Blue", "Green", "Reflective"]
-_CM_PER_UNIT = {"ft": 30.48, "in": 2.54, "cm": 1.0, "m": 100.0}
+_CM_PER_UNIT = {"mm": 0.1, "ft": 30.48, "in": 2.54, "cm": 1.0, "m": 100.0}
 
 
 def _parse_colour_prices(form):
@@ -2373,13 +2374,14 @@ TEMPLATES = {
     {% if user %}
     <div id="pushGate" class="push-gate" role="dialog" aria-modal="true" aria-labelledby="pushGateTitle" style="display:none;">
       <div class="push-gate-card">
+        <button type="button" class="push-gate-x" id="pushX" aria-label="Close and continue without notifications">✕</button>
         <div class="push-gate-icon" aria-hidden="true">🔔</div>
         <h2 id="pushGateTitle">Turn on notifications</h2>
         <p id="pushGateText">{% if user.role == 'owner' %}You need notifications on so you are alerted the moment a client sends a request or a message.{% else %}You need notifications on so you never miss a reply about your request. It takes one tap.{% endif %}</p>
         <p class="push-gate-err" id="pushGateErr" role="alert" hidden></p>
         <ol class="push-gate-steps" id="pushGateSteps" hidden></ol>
         <button type="button" class="btn btn-purple push-gate-btn" id="pushOn">Turn on notifications</button>
-        <button type="button" class="push-gate-skip" id="pushSkip" hidden>Continue without notifications</button>
+        <button type="button" class="push-gate-skip" id="pushSkip">Not now</button>
         <a class="push-gate-logout" href="{{ url_for('logout') }}">Log out</a>
       </div>
     </div>
@@ -2392,6 +2394,7 @@ TEMPLATES = {
           {% endfor %}
         {% endif %}
       {% endwith %}
+      <script>setTimeout(function(){document.querySelectorAll('.flash').forEach(function(f){f.style.opacity='0';setTimeout(function(){f.remove();},450);});},5000);</script>
 
       {% block content %}{% endblock %}
     </main>
@@ -2935,13 +2938,22 @@ window.startAndyTour = function() {
   var supported = ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window) && window.isSecureContext;
   var pushKey = '';
 
-  function skippedThisSession() { try { return sessionStorage.getItem('andyPushSkip') === '1'; } catch (e) { return false; } }
+  function skippedThisSession() {
+    try { if (sessionStorage.getItem('andyPushSkip') === '1') return true; } catch (e) {}
+    try { return Number(localStorage.getItem('andyPushSkipUntil') || 0) > Date.now(); } catch (e) { return false; }
+  }
   function openGate() { gate.style.display = 'flex'; document.body.classList.add('push-gate-open'); try { btn.focus(); } catch (e) {} }
   function closeGate() { gate.style.display = 'none'; document.body.classList.remove('push-gate-open'); }
   function setSteps(list) { stepsEl.innerHTML = list.map(function(t) { return '<li>' + t + '</li>'; }).join(''); stepsEl.hidden = !list.length; }
   function setError(msg) { errEl.textContent = msg || ''; errEl.hidden = !msg; }
   function allowSkip() { skip.hidden = false; }
-  skip.addEventListener('click', function() { try { sessionStorage.setItem('andyPushSkip', '1'); } catch (e) {} closeGate(); });
+  function skipGate() {
+    try { sessionStorage.setItem('andyPushSkip', '1'); } catch (e) {}
+    try { localStorage.setItem('andyPushSkipUntil', String(Date.now() + 24 * 3600 * 1000)); } catch (e) {}  // do not ask again for a day
+    closeGate();
+  }
+  skip.addEventListener('click', skipGate);
+  var xb = document.getElementById('pushX'); if (xb) xb.addEventListener('click', skipGate);
 
   function toKey(b) {
     var pad = '='.repeat((4 - b.length % 4) % 4);
@@ -3171,8 +3183,8 @@ MORE_TEMPLATES_1 = {
         <h3 class="hc-name">{{ p.name }}</h3>
         {% if p.description %}<p class="hc-desc">{{ p.description[:90] }}{% if p.description|length > 90 %}…{% endif %}</p>{% endif %}
         <div class="hc-price">{% if p.price > 0 %}<small>From</small> ₦{{ "{:,}".format(p.price) }}{% else %}Price on request{% endif %}</div>
-        {% if user and user.role == 'customer' %}<form method="POST" action="{{ url_for('ask_about_product', product_id=p.id) }}" class="hc-askf"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline hc-ask" type="submit">Ask about this product</button></form><a class="btn btn-purple hc-order" href="{{ url_for('quote_request', product_id=p.id) }}">Explore &amp; Order</a>
-        {% elif not user %}<button class="btn btn-outline hc-ask" type="button" onclick="document.getElementById('authModal').classList.add('open')">Ask about this product</button><button class="btn btn-purple hc-order" type="button" onclick="document.getElementById('authModal').classList.add('open')">Explore &amp; Order</button>
+        {% if user and user.role == 'customer' %}<form method="POST" action="{{ url_for('ask_about_product', product_id=p.id) }}" class="hc-askf"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline hc-ask" type="submit">Ask about this product</button></form>{% if p.category != 'Partitions' %}<a class="btn btn-purple hc-order" href="{{ url_for('quote_request', product_id=p.id) }}">Explore &amp; Order</a>{% endif %}
+        {% elif not user %}<button class="btn btn-outline hc-ask" type="button" onclick="document.getElementById('authModal').classList.add('open')">Ask about this product</button>{% if p.category != 'Partitions' %}<button class="btn btn-purple hc-order" type="button" onclick="document.getElementById('authModal').classList.add('open')">Explore &amp; Order</button>{% endif %}
         {% else %}<a class="btn btn-purple hc-order" href="{{ url_for('catalog', cat=p.category) }}">View</a>{% endif %}
       </div>
     </article>
@@ -3182,7 +3194,7 @@ MORE_TEMPLATES_1 = {
   <div class="lp-head reveal">
     <span class="lp-eyebrow">Featured</span>
     <h2 class="lp-title">See what you want. Choose what suits you.</h2>
-    <p class="hc-sub">Know what you are paying for, then order with confidence. Tap <b>Explore &amp; Order</b> and tell us the size, thickness, units, colour and glass colour.</p>
+    <p class="hc-sub">Know what you are paying for, then order with confidence. Tap <b>Explore &amp; Order</b> and tell us the size, thickness, colour and glass colour. Partitions are viewed on site by our fabricator first.</p>
   </div>
   <div class="hc-grid">{% for p in featured %}{{ pcard(p) }}{% endfor %}</div>
 </section>
@@ -4526,7 +4538,7 @@ MORE_TEMPLATES_3 = {
         {% endif %}
         {{ social_block('product', p.id, social[p.id], user, 'Ask about this product…') }}
         {% if user and user.role == 'customer' %}<form method="POST" action="{{ url_for('ask_about_product', product_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline pform-login" type="submit">Ask about this product</button></form>
-        <a class="btn btn-purple pform-login" style="text-align:center;" href="{{ url_for('quote_request', product_id=p.id) }}">Choose and request</a>
+        {% if p.category != 'Partitions' %}<a class="btn btn-purple pform-login" style="text-align:center;" href="{{ url_for('quote_request', product_id=p.id) }}">Choose and request</a>{% endif %}
         {% elif not user %}<button class="btn btn-outline pform-login" type="button" onclick="document.getElementById('authModal').classList.add('open')">Ask about this product</button>
         <button class="btn btn-purple pform-login" type="button" onclick="document.getElementById('authModal').classList.add('open')">Log in to request</button>{% endif %}
       </div>
@@ -5342,16 +5354,15 @@ MORE_TEMPLATES_3 = {
     var html = 'Before anything is sent, this is exactly what will be shared with Dees Aluminium:' +
       '<div class="cg-share"><b>Your account:</b> ' + esc(UNAME) + ' (' + esc(UMAIL) + ')<br><b>Photos:</b> ' + (n ? n + ' attached' : 'none') + '</div>' +
       sm.html +
-      '<label class="cg-consent-row"><input type="checkbox" class="cg-consent"> I agree to share this summary, and my account name and email, with Dees Aluminium so they can follow up. I understand nothing is confirmed until Dees Aluminium confirms it.</label>';
+      '<div class="cg-prob"><b>Tell us your problem in your own words</b><textarea class="cg-problem" rows="4" maxlength="1500" placeholder="For example: my window will not close well, water comes in when it rains, I want a new door for my shop…">' + esc(st.problem || '') + '</textarea></div>' +
+      '<p class="cg-consent-note">When you tap <b>Send request</b>, this summary and your account name and email go to Dees Aluminium so they can follow up. Nothing is confirmed until Dees Aluminium confirms it.</p>';
     say(html, function() { setQuick([{ label: 'Send request', primary: true, fn: sendNow }, { label: 'Back to summary', fn: showSummary }]); }, 'wide');
   }
   function sendNow() {
-    var boxes = body.querySelectorAll('.cg-consent'), box = boxes[boxes.length - 1];
-    if (!box || !box.checked) {
-      say('Please tick the box first, so we know you are happy for this to be shared.', function() { setQuick([{ label: 'Send request', primary: true, fn: sendNow }, { label: 'Back to summary', fn: showSummary }]); });
-      return;
-    }
+    var pbs = body.querySelectorAll('.cg-problem'), pb = pbs[pbs.length - 1];
+    st.problem = pb ? pb.value.trim() : (st.problem || '');
     var sm = buildSummary(), fd = new FormData();
+    if (st.problem) sm.text = 'CLIENT IN THEIR OWN WORDS' + NL + st.problem + NL + NL + sm.text;
     fd.append('csrf_token', CSRF); fd.append('category', sm.jobCat); fd.append('topic', sm.topic); fd.append('summary', sm.text);
     fd.append('location', sm.loc); fd.append('dimensions', sm.dims); fd.append('consent', '1');
     [].forEach.call(files.files, function(f) { fd.append('attachments', f); });
@@ -5558,18 +5569,27 @@ MORE_TEMPLATES_3 = {
     {% for v, label in thickness_options %}<label class="opt"><input class="opt-input" type="radio" name="thickness" value="{{ v }}" {{ 'checked' if f.thickness == v }} required><span class="opt-box"><span>{{ label }}</span></span></label>{% endfor %}
   </div>
 
-  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Size of one window or door</b> <small>Measure from the floor only. Never climb or lean out to measure. Dees will confirm exact sizes before anything is made.</small></div>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Size (width and height)</b> <small>Measure from the floor only. Never climb or lean out to measure. Dees will confirm exact sizes before anything is made.</small></div>
   <div class="qr-size">
     <label>Width<input type="number" name="width" inputmode="decimal" step="any" min="0" value="{{ f.width or '' }}" required></label>
     <label>Height<input type="number" name="height" inputmode="decimal" step="any" min="0" value="{{ f.height or '' }}" required></label>
     <label>Unit<select name="unit">{% for v, label in size_units %}<option value="{{ v }}" {{ 'selected' if f.unit == v }}>{{ label }}</option>{% endfor %}</select></label>
-    <label>How many<input type="number" name="quantity" min="1" max="200" value="{{ f.quantity or 1 }}" required></label>
+    <input type="hidden" name="quantity" value="1">
   </div>
 
+  {% if p.category == 'Doors' %}
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Hinge position</b> <small>Stand outside, facing the door.</small></div>
+  <div class="opt-grid two">
+    {% for v, label in hinge_options %}<label class="opt"><input class="opt-input" type="radio" name="hinge" value="{{ v }}" {{ 'checked' if f.hinge == v }} required><span class="opt-box"><span>{{ label }}</span></span></label>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if p.category != 'Doors' %}
   {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Burglary protection</b></div>
   <div class="opt-grid two">
     {% for v, label in burglary_options %}<label class="opt"><input class="opt-input" type="radio" name="burglary" value="{{ v }}" {{ 'checked' if f.burglary == v }} required><span class="opt-box"><span>{{ label }}</span></span></label>{% endfor %}
   </div>
+  {% endif %}
 
   {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Glass colour</b> <small>Type or choose the glass colour you prefer. Dees will confirm what is available.</small></div>
   <input type="text" name="glass" list="glassList" maxlength="80" value="{{ f.glass or '' }}" placeholder="e.g. Clear, Frosted, Tinted, Bronze" required>
@@ -5587,7 +5607,7 @@ MORE_TEMPLATES_3 = {
       <li>Colour: <span data-s="colour">not chosen yet</span></li>
       <li>Thickness: <span data-s="thickness">not chosen yet</span></li>
       <li>Size: <span data-s="size">not entered yet</span></li>
-      <li>Burglary protection: <span data-s="burglary">not chosen yet</span></li>
+      {% if p.category != 'Doors' %}<li>Burglary protection: <span data-s="burglary">not chosen yet</span></li>{% endif %}
       <li>Glass colour: <span data-s="glass">not entered yet</span></li>
     </ul>
     <p>{% if p.price > 0 %}Standard starting price: ₦{{ "{:,}".format(p.price) }} per unit. {% endif %}Your final price is confirmed by Dees in your chat before anything is made. Nothing is charged now.</p>
@@ -5607,7 +5627,7 @@ MORE_TEMPLATES_3 = {
     set('thickness', txt('thickness'), 'not chosen yet');
     var w = f.width.value, h = f.height.value, u = f.unit.options[f.unit.selectedIndex].text, q = f.quantity.value || 1;
     set('size', (w && h) ? (w + ' wide x ' + h + ' high (' + u + '), quantity ' + q) : '', 'not entered yet');
-    set('burglary', txt('burglary'), 'not chosen yet');
+    if (document.querySelector('[data-s="burglary"]')) set('burglary', txt('burglary'), 'not chosen yet');
     set('glass', f.glass.value.trim(), 'not entered yet');
   }
   f.addEventListener('input', update); f.addEventListener('change', update); update();
@@ -6999,8 +7019,12 @@ body.dark-mode .cat-filter { background: #111A2E; }
 .push-actions { display: flex; gap: 8px; }
 .push-bar button { border: none; border-radius: 8px; padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer; background: #fff; color: #0e5a35; }
 .push-bar .push-later { background: transparent; color: #fff; opacity: .85; }
-.push-gate { position: fixed; inset: 0; z-index: 400; background: rgba(8,14,28,.86); align-items: center; justify-content: center; padding: 20px; }
-.push-gate-card { background: var(--card-bg, #fff); color: var(--navy); border-radius: 20px; padding: 26px 22px 18px; max-width: 380px; width: 100%; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.35); max-height: 92vh; overflow-y: auto; }
+.push-gate { position: fixed; inset: 0; z-index: 10001; background: rgba(8,14,28,.86); align-items: center; justify-content: center; padding: 20px; }
+.push-gate-card { position: relative; background: var(--card-bg, #fff); color: var(--navy); border-radius: 20px; padding: 26px 22px 18px; max-width: 380px; width: 100%; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.35); max-height: 92vh; overflow-y: auto; }
+.push-gate-x { position: absolute; top: 8px; right: 8px; width: 46px; height: 46px; border-radius: 50%; border: none; background: rgba(0,0,0,.08); color: inherit; font-size: 24px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.push-gate-x:hover { background: rgba(0,0,0,.16); }
+.push-gate-skip { display: block; width: 100%; margin-top: 10px; padding: 12px; border: 1.5px solid currentColor; border-radius: 12px; background: none; color: inherit; font-size: 15px; font-weight: 600; opacity: .8; cursor: pointer; }
+.flash { transition: opacity .4s ease; }
 .push-gate-icon { font-size: 40px; line-height: 1; }
 .push-gate-card h2 { font-size: 20px; margin: 8px 0; letter-spacing: -0.01em; }
 .push-gate-card p { font-size: 14.5px; line-height: 1.5; color: var(--text-muted); margin: 0 0 14px; }
@@ -7008,7 +7032,6 @@ body.dark-mode .cat-filter { background: #111A2E; }
 .push-gate-steps { text-align: left; font-size: 14px; line-height: 1.55; margin: 0 0 14px; padding-left: 20px; }
 .push-gate-btn { width: 100%; padding: 13px; border-radius: 12px; font-size: 16px; }
 .push-gate-btn:disabled { opacity: .6; }
-.push-gate-skip { display: block; width: 100%; background: none; border: 0; color: var(--text-muted); text-decoration: underline; margin-top: 8px; font-size: 13.5px; cursor: pointer; min-height: 40px; font-family: inherit; }
 .push-gate [hidden] { display: none !important; }
 .push-gate-logout { display: block; margin-top: 4px; padding: 8px; font-size: 13px; color: var(--text-muted); }
 body.push-gate-open { overflow: hidden; }
@@ -7752,6 +7775,11 @@ body.dark-mode .svcp-art { background: rgba(7,12,26,.55); }
 .cg-sum li { margin-bottom: 3px; }
 .cg-fine { margin: 12px 0 0; font-size: 12px; color: var(--text-muted); }
 .cg-share { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.cg-prob { margin-top: 12px; font-size: 13.5px; } .cg-prob textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(34,197,94,.5); background: #0A1426; color: #F1F5F9; font: inherit; font-size: 15px; line-height: 1.45; resize: vertical; min-height: 96px; }
+.cg-consent-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.cg .rq-chat { height: calc(100dvh - 118px); min-height: 520px; max-width: 680px; }
+.cg .rq-composer:has(textarea:disabled) { display: none; }
+.cg .rq-quick { max-height: 32vh; }
 .cg-consent-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 13.5px; line-height: 1.45; cursor: pointer; }
 .cg-consent-row input { width: 22px; height: 22px; flex: 0 0 22px; margin: 1px 0 0; accent-color: #22C55E; }
 @media (max-width: 720px) {
@@ -10290,17 +10318,20 @@ def quote_request(product_id):
         return _error_response(404, "Product not found", "That product isn't in the catalogue any more.", "🔎")
     prod = _product_dict(row)
     colour_names = [c["name"] for c in prod["colour_options"]] or FINISH_NAMES
+    if prod["category"] == "Partitions":
+        flash("Partitions are viewed on site by our fabricator first. Tap Ask about this product and we will arrange a visit.", "info")
+        return redirect(url_for("catalog"))
 
     def page(form, error="", status=200):
         return render_template("quote_request.html", user=user, p=prod, f=form, error=error, colour_names=colour_names,
-                               thickness_options=THICKNESS_OPTIONS, burglary_options=BURGLARY_OPTIONS, size_units=SIZE_UNITS,
+                               thickness_options=THICKNESS_OPTIONS, burglary_options=BURGLARY_OPTIONS, hinge_options=HINGE_OPTIONS, size_units=SIZE_UNITS,
                                glass_suggestions=GLASS_SUGGESTIONS, active_page="catalog", auto_open_auth=False), status
 
     if request.method == "GET":
         return page({"unit": "ft", "quantity": "1"})
 
     form = {k: request.form.get(k, "").strip() for k in ("colour", "colour_other", "thickness", "width", "height", "unit", "quantity",
-                                                           "burglary", "glass", "location", "notes")}
+                                                           "burglary", "hinge", "glass", "location", "notes")}
     form["glass"], form["location"], form["colour_other"] = _clean_short(form["glass"], 80), _clean_short(form["location"], 120), _clean_short(form["colour_other"], 60)
     form["notes"] = form["notes"][:1000]
     colour_ok = form["colour"] in colour_names or (form["colour"] == "Other" and form["colour_other"])
@@ -10318,7 +10349,10 @@ def quote_request(product_id):
         return page(form, "Please check the size. Enter the width and height of one window or door.", 400)
     if not (1 <= qty <= 200):
         return page(form, "Please enter how many you need (1 to 200).", 400)
-    if form["burglary"] not in dict(BURGLARY_OPTIONS):
+    is_door = prod["category"] == "Doors"
+    if is_door and form["hinge"] not in dict(HINGE_OPTIONS):
+        return page(form, "Please choose the hinge position.", 400)
+    if not is_door and form["burglary"] not in dict(BURGLARY_OPTIONS):
         return page(form, "Please choose with or without burglary protection.", 400)
     if not form["glass"]:
         return page(form, "Please tell us the glass colour you prefer, for example Clear, Frosted, Tinted or Bronze.", 400)
@@ -10335,7 +10369,7 @@ def quote_request(product_id):
              f"Standard price shown to the client: {'N{:,}'.format(shown) if shown else 'price on request'} (not a final price)",
              f"Colour: {colour_label}", f"Thickness: {labels[form['thickness']]}",
              f"Size (client's own measurement, not verified): {width:g} wide x {height:g} high, in {dict(SIZE_UNITS)[form['unit']]}",
-             f"Quantity: {qty}", f"Burglary protection: {'With' if form['burglary'] == 'with' else 'Without'}",
+             ] + ([f"Hinge position: {dict(HINGE_OPTIONS).get(form['hinge'])}"] if is_door else [f"Burglary protection: {'With' if form['burglary'] == 'with' else 'Without'}"]) + [
              f"Glass: {form['glass']}", f"Delivery and fitting area: {form['location']}"]
     if form["notes"]:
         lines.append(f"Notes: {form['notes']}")
