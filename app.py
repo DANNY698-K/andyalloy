@@ -70,6 +70,8 @@ app.config["MAX_FORM_MEMORY_SIZE"] = 20 * 1024 * 1024
 # over HTTPS (Render, your own domain, etc.) so the session cookie is only
 # ever sent over an encrypted connection.
 app.config["SESSION_COOKIE_HTTPONLY"] = True
+from datetime import timedelta as _td
+app.config["PERMANENT_SESSION_LIFETIME"] = _td(days=30)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("FORCE_HTTPS", "0") == "1" or bool(os.environ.get("RENDER"))
 
@@ -2394,7 +2396,50 @@ TEMPLATES = {
           {% endfor %}
         {% endif %}
       {% endwith %}
-      <script>setTimeout(function(){document.querySelectorAll('.flash').forEach(function(f){f.style.opacity='0';setTimeout(function(){f.remove();},450);});},5000);</script>
+      <script>
+(function(){
+  // Shrinks photos on the phone before they are sent: fewer MB to upload and no "low memory" errors.
+  var MAXSIDE = 1600, QUALITY = 0.74, SKIP_UNDER = 350 * 1024;
+  function compress(file) {
+    return new Promise(function(resolve) {
+      if (!/^image[/](jpeg|png|webp|heic|heif)$/i.test(file.type || '')) { resolve(file); return; }
+      var done = function(f) { resolve(f || file); };
+      var load = window.createImageBitmap ? createImageBitmap(file, {imageOrientation: 'from-image'}).catch(function() { return createImageBitmap(file); }) : Promise.reject();
+      load.then(function(bmp) {
+        var w = bmp.width, h = bmp.height, k = Math.min(1, MAXSIDE / Math.max(w, h));
+        if (k === 1 && file.size < SKIP_UNDER) { if (bmp.close) bmp.close(); done(file); return; }
+        var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+        var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+        if (bmp.close) bmp.close();
+        cv.toBlob(function(b) {
+          cv.width = cv.height = 1;
+          if (!b || b.size >= file.size) { done(file); return; }
+          var name = (file.name || 'photo').replace(/[.][^.]+$/, '') + '.jpg';
+          try { done(new File([b], name, {type: 'image/jpeg', lastModified: Date.now()})); } catch (e) { done(file); }
+        }, 'image/jpeg', QUALITY);
+      }).catch(function() { done(file); });
+    });
+  }
+  document.addEventListener('change', function(ev) {
+    var inp = ev.target;
+    if (!inp || inp.tagName !== 'INPUT' || inp.type !== 'file' || inp.dataset.packed === '1' || !inp.files || !inp.files.length) return;
+    var list = [].slice.call(inp.files);
+    if (!list.some(function(f) { return /^image[/]/i.test(f.type || ''); })) return;
+    ev.stopImmediatePropagation();
+    var form = inp.form, btns = form ? [].slice.call(form.querySelectorAll('button[type=submit],button:not([type])')) : [];
+    btns.forEach(function(b) { b.disabled = true; });
+    // one at a time, so a phone with little memory is never decoding several big photos at once
+    list.reduce(function(p, f) { return p.then(function(acc) { return compress(f).then(function(c) { acc.push(c); return acc; }); }); }, Promise.resolve([])).then(function(out) {
+      try { var dt = new DataTransfer(); out.forEach(function(f) { dt.items.add(f); }); inp.files = dt.files; } catch (e) {}
+      inp.dataset.packed = '1';
+      btns.forEach(function(b) { b.disabled = false; });
+      inp.dispatchEvent(new Event('change', {bubbles: true}));
+      inp.dataset.packed = '';
+    });
+  }, true);
+})();
+</script>
+<script>setTimeout(function(){document.querySelectorAll('.flash').forEach(function(f){f.style.opacity='0';setTimeout(function(){f.remove();},450);});},5000);</script>
 
       {% block content %}{% endblock %}
     </main>
@@ -3322,33 +3367,23 @@ MORE_TEMPLATES_1 = {
 <section class="lp-section" id="why-andy">
   <div class="lp-head reveal"><span class="lp-eyebrow">Why Dees</span><h2 class="lp-title">Why choose Dees</h2></div>
   <div class="why-grid">
-    <div class="why-item reveal" style="--d:0ms"><span class="why-ico">🧰</span><div><h3>Our own artisans</h3><p>Aluminum (alloy) fabricators who work as Dees staff.</p></div></div>
+    <div class="why-item reveal" style="--d:0ms"><span class="why-ico">🧰</span><div><h3>Made and delivered by Dees</h3><p>Our own team makes, delivers and fits your windows, doors and partitions.</p></div></div>
     <div class="why-item reveal" style="--d:80ms"><span class="why-ico">💬</span><div><h3>One place for the job</h3><p>Request, chat with Dees and follow the status in the app.</p></div></div>
-    <div class="why-item reveal" style="--d:160ms"><span class="why-ico">🔒</span><div><h3>Pay Dees, not the artisan</h3><p>Your artisan is paid after the job is done.</p></div></div>
-    <div class="why-item reveal" style="--d:240ms"><span class="why-ico">📸</span><div><h3>See finished work</h3><p>Browse photos and videos of completed jobs, with reviews.</p></div></div>
+    <div class="why-item reveal" style="--d:160ms"><span class="why-ico">🔒</span><div><h3>Pay Dees directly</h3><p>Agree the final price in chat first. Nothing starts until you confirm.</p></div></div>
+    <div class="why-item reveal" style="--d:240ms"><span class="why-ico">📸</span><div><h3>See what we make</h3><p>Browse our catalogue, with photos of every window, door and partition.</p></div></div>
   </div>
-</section>
-
-<section class="lp-section" id="how-it-works">
-  <div class="lp-head reveal"><span class="lp-eyebrow">How it works</span><h2 class="lp-title">Three simple steps</h2></div>
-  <ol class="steps3">
-    <li class="step3 reveal" style="--d:0ms"><span class="step3-num">1</span><div><h3>Choose or request</h3><p>Pick a product, or tell us what you need. Add photos or files if they help.</p></div></li>
-    <li class="step3 reveal" style="--d:100ms"><span class="step3-num">2</span><div><h3>Get connected</h3><p>Dees assigns one of its artisans to your job and agrees the details with you in chat.</p></div></li>
-    <li class="step3 reveal" style="--d:200ms"><span class="step3-num">3</span><div><h3>Arrange the work</h3><p>Confirm the plan and pay Dees. Your artisan does the job and is paid after it is done.</p></div></li>
-  </ol>
-  <p class="steps-note reveal">Larger projects can be directed to EAS where appropriate.</p>
 </section>
 
 <section class="lp-section" id="trust">
   <div class="lp-head reveal">
     <span class="lp-eyebrow">Built to Trust</span>
-    <h2 class="lp-title">Real jobs. Real photos.</h2>
-    <p class="lp-lead">See finished work, agree the final price in chat before we start, and pay Dees, never the artisan.</p>
+    <h2 class="lp-title">Our catalogue</h2>
+    <p class="lp-lead">Windows, doors and partitions made and delivered by Dees. Agree the final price in chat before we start.</p>
   </div>
-  {% if recent_works %}
-  <div class="tr-strip">{% for w in recent_works[:6] if w.photo %}{% set pu = w.photo|photo_url("works") %}<a class="tr-ph" href="{{ url_for('works') }}" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ w.title }}" loading="lazy"></a>{% endfor %}</div>
+  {% if catalogue_strip %}
+  <div class="tr-strip">{% for p in catalogue_strip %}{% set pu = p.image_filename|photo_url("products") %}<a class="tr-ph" href="{{ url_for('catalog', cat=p.category) }}" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ p.name }}" loading="lazy"></a>{% endfor %}</div>
   {% endif %}
-  <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('works') }}">See our work →</a></div>
+  <div class="svc-all"><a class="btn btn-purple" href="{{ url_for('catalog') }}">See the catalogue →</a></div>
 </section>
 
 {% if todays_fact %}
@@ -6836,6 +6871,10 @@ main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
 .sidebar-avatar { width: 34px; height: 34px; font-size: 14px; border-width: 1px; }
 .sidebar-profile-name { color: var(--chrome-text); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-input { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); align-items: center; }
+.chat-input, .rq-composer { box-sizing: border-box; width: 100%; max-width: 100%; }
+.chat-input input.chat-text-input, .rq-composer textarea { flex: 1 1 0; min-width: 0; width: auto; box-sizing: border-box; font-size: 16px; padding-top: 9px; padding-bottom: 9px; }
+.chat-input .attach-btn, .chat-input .send-btn, .rq-composer button { flex: 0 0 auto; }
+.chat-input { padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
 .chat-input input { flex: 1; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .telegram-composer { gap: 8px; }
 .chat-text-input { border-radius: 20px !important; background: var(--bg); }
@@ -7845,7 +7884,7 @@ body.dark-mode .svcp-art { background: rgba(7,12,26,.55); }
 html.no-splash #splash { display: none; }
 #splash {
   position: fixed; inset: 0; z-index: 20000; cursor: pointer;
-  background: radial-gradient(ellipse at 50% 42%, #1E40AF 0%, #0B2A7A 45%, #061A4F 100%);
+  background: radial-gradient(ellipse at 50% 42%, #14201A 0%, #090D0B 50%, #000000 100%);
   display: flex; align-items: center; justify-content: center; text-align: center;
   transition: opacity .7s ease, visibility .7s ease, transform .7s ease;
 }
@@ -8255,6 +8294,11 @@ def _enhance_image(file_storage, ext):
     try:
         file_storage.stream.seek(0)
         img = Image.open(file_storage.stream)
+        try:
+            if img.format == "JPEG":
+                img.draft("RGB", (MAX_IMAGE_SIDE * 2, MAX_IMAGE_SIDE * 2))   # decode a smaller copy: far less memory for big photos
+        except Exception:
+            pass
         img = ImageOps.exif_transpose(img)
         has_alpha = img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info)
         img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
@@ -8477,8 +8521,12 @@ def home():
     for cat in ("Windows", "Doors"):
         showroom[cat] = [_product_dict(r) for r in conn.execute("SELECT * FROM products WHERE category=? ORDER BY id DESC LIMIT 8", (cat,)).fetchall()]
     partition_showcase = {cat: get_category_showcase(conn, cat) for cat in ("Partitions", "Curtain Walls")}
+    try:
+        catalogue_strip = [_product_dict(r) for r in conn.execute("SELECT * FROM products WHERE image_filename IS NOT NULL AND image_filename != '' ORDER BY id DESC LIMIT 6").fetchall()]
+    except Exception:
+        catalogue_strip = []
     conn.close()
-    return render_template("home.html", user=user, site=get_site_content(), hero_photos=get_hero_photos(), todays_fact=todays_fact,
+    return render_template("home.html", catalogue_strip=catalogue_strip, user=user, site=get_site_content(), hero_photos=get_hero_photos(), todays_fact=todays_fact,
                             recent_works=recent_works, about_slides=get_about_slides(), featured=get_featured_products(4),
                             showroom=showroom, partition_showcase=partition_showcase,
                             active_page="home", auto_open_auth=False)
@@ -8547,6 +8595,7 @@ def signup_customer():
     conn.commit()
     conn.close()
     session["user_id"] = uid
+    session.permanent = True
     flash(f"Welcome, {name}!", "success")
     return redirect(url_for("home"))
 
@@ -8585,6 +8634,7 @@ def login():
             return _login_fail("Your artisan access has been deactivated. Contact Dees for help.", email, staff)
     session.pop("login_email", None)
     session["user_id"] = user["id"]
+    session.permanent = (user["role"] == "customer")   # clients stay signed in for 30 days; staff and owner do not
     flash(f"Welcome back, {user['name']}!", "success")
     return redirect(url_for("home"))
 
@@ -8637,6 +8687,7 @@ def google_callback():
     if user:
         conn.close()
         session["user_id"] = user["id"]
+        session.permanent = (user["role"] == "customer")
         flash(f"Welcome back, {user['name']}!", "success")
         return redirect(url_for("home"))
 
@@ -8651,13 +8702,14 @@ def google_callback():
     conn.commit()
     conn.close()
     session["user_id"] = uid
+    session.permanent = True
     flash(f"Welcome, {name}!", "success")
     return redirect(url_for("home"))
 
 
 @app.route("/logout")
 def logout():
-    session.pop("user_id", None)
+    session.pop("user_id", None); session.permanent = False
     flash("Logged out.", "success")
     return redirect(url_for("home"))
 
@@ -10006,6 +10058,9 @@ def dashboard():
         flash("Artisan dashboard only.", "error")
         return redirect(url_for("home"))
     tech = get_artisan_profile(user["id"])
+    if not tech:
+        flash("Your artisan profile is not set up yet. Please contact Dees.", "error")
+        return redirect(url_for("home"))
     conn = get_db()
     videos = conn.execute("SELECT * FROM videos WHERE artisan_id=?", (tech["id"],)).fetchall()
     conn.close()
