@@ -94,7 +94,7 @@ def set_security_headers(response):
 # rejects the request if the token is missing or doesn't match the one
 # tied to the visitor's session, blocking cross-site request forgery.
 _ERROR_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__ | DEES ALUMINIUM</title><style>
+<title>__TITLE__ | ENGINEERED ALUMINUM SOLUTIONS</title><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0A1426;color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Segoe UI',Roboto,Arial,sans-serif;padding:20px;box-sizing:border-box}
 .c{max-width:380px;text-align:center}h1{font-size:22px;margin:10px 0 8px}p{color:#9FB0C8;line-height:1.55;margin:0 0 18px;font-size:15px}
 a{display:inline-block;background:#22C55E;color:#04140A;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:12px}.e{font-size:44px}
@@ -131,7 +131,7 @@ def _err_413(e):
 @app.errorhandler(500)
 def _err_500(e):
     print("[ANDY] Unhandled error:", repr(getattr(e, "original_exception", e)))
-    return _error_response(500, "Something went wrong", "Sorry, something went wrong on our side. Please try again in a moment. If it keeps happening, let Dees know.", "🛠️")
+    return _error_response(500, "Something went wrong", "Sorry, something went wrong on our side. Please try again in a moment. If it keeps happening, let EAS know.", "🛠️")
 
 
 def _same_site_referrer(default):
@@ -372,7 +372,7 @@ def upload_video_media(file_storage):
 # Optional: NOTIFY_EMAIL (who receives alerts), SMTP_HOST, SMTP_PORT.
 #
 # Resend (https://resend.com) is also supported and is the better choice on hosts that block SMTP:
-#   RESEND_API_KEY=re_xxx   MAIL_FROM="Dees Aluminium <alerts@yourdomain.com>"
+#   RESEND_API_KEY=re_xxx   MAIL_FROM="Engineered Aluminum Solutions <alerts@yourdomain.com>"
 # When RESEND_API_KEY is set it is used instead of SMTP. To email customers, the domain in MAIL_FROM
 # must be verified in Resend (without one, Resend only delivers to your own Resend account email).
 # ---------------------------------------------------------------------------
@@ -386,7 +386,7 @@ SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER = os.environ.get("SMTP_USER", "")
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
-MAIL_FROM = os.environ.get("MAIL_FROM", "").strip() or ("Dees Aluminium <onboarding@resend.dev>" if RESEND_API_KEY else SMTP_USER)
+MAIL_FROM = os.environ.get("MAIL_FROM", "").strip() or ("Engineered Aluminum Solutions <onboarding@resend.dev>" if RESEND_API_KEY else SMTP_USER)
 # A customer is emailed about every new reply. Raise this (in seconds) only if rapid chats feel too noisy.
 CUSTOMER_EMAIL_MIN_GAP_SECONDS = int(os.environ.get("CUSTOMER_EMAIL_MIN_GAP_SECONDS", "0"))
 
@@ -618,7 +618,7 @@ def admin_inbox():
 
 # ---------------------------------------------------------------------------
 # WEB PUSH — browser notifications (like Temu on the web). They appear even
-# when the DEES tab is closed. Needs HTTPS (Render has it) and `pywebpush` in
+# when the EAS tab is closed. Needs HTTPS (Render has it) and `pywebpush` in
 # requirements.txt. VAPID keys are created automatically the first time and
 # kept in the database; set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY to override.
 # ---------------------------------------------------------------------------
@@ -750,7 +750,7 @@ _customer_email_last = {}
 
 
 def _notify_customer_of_message(sender, job, text, attachment_kind):
-    """Emails the client about every reply from Dees or the artisan."""
+    """Emails the client about every reply from EAS or the artisan."""
     try:
         if sender.get("role") not in ("owner", "artisan"):
             return
@@ -763,11 +763,11 @@ def _notify_customer_of_message(sender, job, text, attachment_kind):
         if not cust or not cust["email"]:
             return
         _customer_email_last[job["id"]] = now
-        who = "Dees Aluminium" if sender.get("role") == "owner" else "Your artisan"
+        who = "Engineered Aluminum Solutions" if sender.get("role") == "owner" else "Your artisan"
         snippet = (text or "").strip()[:300] or ("sent you a photo." if attachment_kind == "image" else "sent you a file.")
         link = url_for("job_thread", job_id=job["id"], _external=True)
         body = (f"Hi {cust['name']},\n\n{who} replied about \"{job['title']}\":\n\n{snippet}\n\n"
-                f"Open the conversation: {link}\n\nYou are receiving this because you have an open request with Dees Aluminium.\n")
+                f"Open the conversation: {link}\n\nYou are receiving this because you have an open request with Engineered Aluminum Solutions.\n")
         send_email_async(cust["email"], f"New reply about: {job['title']}"[:120], body)
     except Exception as exc:
         print("[ANDY] Client alert failed:", exc)
@@ -804,7 +804,7 @@ self.addEventListener('push', function(event) {
         var c = list[i];
         try { if (c.focused && new URL(c.url).pathname === url) return; } catch (e) {}
       }
-      return self.registration.showNotification(data.title || 'Dees Aluminium', {
+      return self.registration.showNotification(data.title || 'Engineered Aluminum Solutions', {
         body: data.body || '',
         icon: '/push-icon.png',
         badge: '/push-icon.png',
@@ -831,13 +831,13 @@ self.addEventListener('notificationclick', function(event) {
 """
 
 
-STAFF_LOGIN_HTML = """<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>DEES staff login</title>
+STAFF_LOGIN_HTML = """<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>EAS staff login</title>
 <style>body{margin:0;background:#0A1020;color:#fff;font-family:-apple-system,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
 .box{width:100%;max-width:340px}h1{font-size:22px;margin:0 0 6px}p{color:#9ca3af;font-size:14px;margin:0 0 18px}
 input{width:100%;box-sizing:border-box;padding:14px;margin-bottom:12px;border-radius:10px;border:1px solid #1E2D4A;background:#111A2E;color:#fff;font-size:16px}
 button{width:100%;padding:14px;border:none;border-radius:10px;background:#22C55E;color:#04140A;font-weight:700;font-size:16px;cursor:pointer}a{color:#22C55E;font-size:13px}.err{background:#3b1d1d;color:#fca5a5;border-radius:8px;padding:10px 12px;font-size:14px;margin-bottom:12px}</style></head>
 <body><form class="box" method="POST" action="/login"><input type="hidden" name="csrf_token" value="__TOKEN__"><input type="hidden" name="from" value="staff">
-<h1>Staff login</h1><p>For the DEES owner and team.</p>__ERR__
+<h1>Staff login</h1><p>For the EAS owner and team.</p>__ERR__
 <input type="email" name="email" placeholder="Email" value="__EMAIL__" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
 <div style="position:relative"><input type="password" id="pw" name="password" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding-right:64px" required><button type="button" id="pwt" style="position:absolute;right:6px;top:6px;width:auto;padding:8px 10px;margin:0;background:transparent;color:#22C55E;font-size:13px" onclick="var i=document.getElementById('pw');var s=i.type==='password';i.type=s?'text':'password';this.textContent=s?'Hide':'Show'">Show</button></div>
 <button type="submit">Log in</button><p style="margin-top:14px"><a href="/forgot-password">Forgot password?</a> &nbsp;·&nbsp; <a href="/staff-key">Use admin key</a></p></form></body></html>"""
@@ -852,8 +852,8 @@ def staff_login():
     return Response(html, mimetype="text/html")
 
 
-STAFF_KEY_HTML = STAFF_LOGIN_HTML.split("<body>")[0].replace("DEES staff login", "DEES admin key") + """<body><form class="box" method="POST" action="/staff-key"><input type="hidden" name="csrf_token" value="__TOKEN__">
-<h1>Admin key</h1><p>Second way in for the DEES owner. Use the ADMIN_KEY you set on Render.</p>__ERR__
+STAFF_KEY_HTML = STAFF_LOGIN_HTML.split("<body>")[0].replace("EAS staff login", "EAS admin key") + """<body><form class="box" method="POST" action="/staff-key"><input type="hidden" name="csrf_token" value="__TOKEN__">
+<h1>Admin key</h1><p>Second way in for the EAS owner. Use the ADMIN_KEY you set on Render.</p>__ERR__
 <input type="password" name="key" placeholder="Admin key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
 <button type="submit">Open admin</button><p style="margin-top:14px"><a href="/staff-login">Use email and password instead</a></p></form></body></html>"""
 
@@ -930,7 +930,7 @@ def _png_encode(w, h, rows):
 
 @functools.lru_cache(maxsize=16)
 def _logo_png(w, h, mark_frac):
-    """The Dees mark (green triangle with the square over it) on the dark brand colour, drawn pixel by pixel."""
+    """The EAS mark (green triangle with the square over it) on the dark brand colour, drawn pixel by pixel."""
     sc = (h * mark_frac) / 19.0
     ox, oy = w / 2 - 8 * sc, h / 2 - 9.5 * sc
 
@@ -963,9 +963,9 @@ def _logo_png(w, h, mark_frac):
     return _png_encode(w, h, rows)
 
 
-BRAND_NAME = os.environ.get("BRAND_NAME", "Dees Aluminium")
-BRAND_SHORT = os.environ.get("BRAND_SHORT", "DEES")
-BRAND_SERVICE = os.environ.get("BRAND_SERVICE", "Aluminium Service Provider")
+BRAND_NAME = os.environ.get("BRAND_NAME", "Engineered Aluminum Solutions")
+BRAND_SHORT = os.environ.get("BRAND_SHORT", "EAS")
+BRAND_SERVICE = os.environ.get("BRAND_SERVICE", "Aluminum Service Provider")
 BRAND_MOTTO = os.environ.get("BRAND_MOTTO", "Built to Trust. Built to Beautify.")
 VIDEOS_ENABLED = os.environ.get("VIDEOS_ENABLED", "1") == "1"
 app.jinja_env.globals.update(VIDEOS_ENABLED=VIDEOS_ENABLED, BRAND_NAME=BRAND_NAME, BRAND_SHORT=BRAND_SHORT, BRAND_SERVICE=BRAND_SERVICE, BRAND_MOTTO=BRAND_MOTTO)
@@ -1209,10 +1209,10 @@ SERVICES = [
      "good_for": "Glazed building fronts and facades.",
      "consider": "These depend on the building's structure and its exposure to wind and weather, so they need professional assessment and installation."},
     {"slug": "maintenance", "name": "Maintenance", "cat": "Maintenance", "art": 4, "blurb": "Repairs, servicing and quick fixes.",
-     "good_for": "Existing aluminium windows, doors and fittings that need attention.",
+     "good_for": "Existing aluminum windows, doors and fittings that need attention.",
      "consider": "Describe the problem and add photos. Please don't remove heavy glass or work at height yourself."},
     {"slug": "custom", "name": "Custom Solutions", "cat": "Custom Solutions", "art": None, "blurb": "Gates, rails and other made-to-order aluminum work.",
-     "good_for": "Gates, rails and other made-to-order aluminium work.",
+     "good_for": "Gates, rails and other made-to-order aluminum work.",
      "consider": "Tell us what it is for and where it will go. A photo or sketch helps, and the design may need on-site measurement."},
 ]
 JOB_STATUSES = ["submitted", "assigned", "in_progress", "completed", "cancelled"]
@@ -2005,9 +2005,9 @@ def get_site_content():
 WORKER_SVGS = {'1': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="a1-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17294B"/><stop offset="1" stop-color="#0B1630"/></linearGradient><linearGradient id="a1-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A8EAFF"/><stop offset=".55" stop-color="#43A6DD"/><stop offset="1" stop-color="#1A5E96"/></linearGradient><linearGradient id="a1-alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F7FB"/><stop offset=".5" stop-color="#BFCAD6"/><stop offset="1" stop-color="#8793A1"/></linearGradient></defs><rect width="400" height="300" fill="url(#a1-bg)"/><rect y="196" width="400" height="104" fill="#1B2438"/><rect y="194" width="400" height="4" fill="#2C3A58"/><line x1="30" y1="40" x2="30" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="30" y1="38.4" x2="30" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="52" y1="40" x2="52" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="52" y1="38.4" x2="52" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="74" y1="40" x2="74" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="74" y1="38.4" x2="74" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="96" y1="40" x2="96" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="96" y1="38.4" x2="96" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="118" y1="40" x2="118" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="118" y1="38.4" x2="118" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><line x1="140" y1="40" x2="140" y2="170" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="140" y1="38.4" x2="140" y2="168.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><rect x="18" y="100" width="150" height="5" fill="#3A4A6B"/><rect x="18" y="150" width="150" height="5" fill="#3A4A6B"/><rect x="250" y="40" width="110" height="82" rx="3" fill="none" stroke="url(#a1-alu)" stroke-width="9"/><rect x="259" y="49" width="92" height="64" fill="url(#a1-glass)" opacity=".7"/><line x1="305" y1="49" x2="305" y2="113" stroke="#C9D3DE" stroke-width="5"/><rect x="60" y="188" width="300" height="14" rx="3" fill="#8A6A4A"/><rect x="72" y="202" width="10" height="70" fill="#6B523A"/><rect x="338" y="202" width="10" height="70" fill="#6B523A"/><rect x="262" y="176" width="64" height="12" rx="2" fill="#35425F"/><circle cx="292" cy="170" r="17" fill="#C9D3DE" stroke="#7B8896" stroke-width="2"/><circle cx="292" cy="170" r="4" fill="#4A5568"/><rect x="288" y="140" width="8" height="26" fill="#EF4444"/><line x1="96" y1="181" x2="252" y2="181" stroke="#7B8896" stroke-width="8" stroke-linecap="round"/><line x1="96" y1="179.4" x2="252" y2="179.4" stroke="#E6EDF4" stroke-width="3.6" stroke-linecap="round"/><rect x="126" y="170" width="16" height="11" rx="2" fill="#F5C518"/><path d="M171.1,226.1 L166.6,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><path d="M184.6,226.1 L186.8,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><rect x="157.1" y="261.2" width="18.9" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="177.3" y="261.2" width="20.2" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="164.4" y="172.1" width="35.1" height="54.0" rx="9.5" fill="#1F2A44"/><path d="M165.8,177.5 L176.6,226.1 L165.8,226.1 Z M198.2,177.5 L187.4,226.1 L198.2,226.1 Z" fill="#22C55E"/><rect x="165.8" y="207.2" width="32.4" height="5.4" fill="#E8FFF1" opacity=".85"/><path d="M167.2,182.9 L177.8,158.1 L196.0,178.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="196.0" cy="178.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><path d="M196.8,182.9 L172.9,195.3 L150.0,181.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="150.0" cy="181.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="179.1" y="166.7" width="8.1" height="10.8" fill="#D9A47A"/><circle cx="183.2" cy="154.6" r="16.2" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="171.0" y="151.9" width="24.3" height="8.1" rx="4.1" fill="#9FD8F2" stroke="#2A4A6A" stroke-width="1"/><path d="M164.3,149.2 A18.9,17.6 0 0 1 202.1,149.2 Z" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><rect x="160.2" y="147.8" width="45.9" height="5.4" rx="2.7" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><circle cx="270" cy="164" r="1.6" fill="#FFD166"/><circle cx="262" cy="158" r="1.6" fill="#FFD166"/><circle cx="276" cy="156" r="1.6" fill="#FFD166"/><rect y="272" width="400" height="28" fill="#111B30"/></svg>', '2': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="a2-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17294B"/><stop offset="1" stop-color="#0B1630"/></linearGradient><linearGradient id="a2-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A8EAFF"/><stop offset=".55" stop-color="#43A6DD"/><stop offset="1" stop-color="#1A5E96"/></linearGradient><linearGradient id="a2-alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F7FB"/><stop offset=".5" stop-color="#BFCAD6"/><stop offset="1" stop-color="#8793A1"/></linearGradient></defs><rect width="400" height="300" fill="url(#a2-bg)"/><rect x="70" y="30" width="260" height="240" fill="#C9C2B6"/><line x1="70" y1="30" x2="330" y2="30" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="30" x2="70" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="30" x2="110" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="30" x2="150" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="30" x2="190" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="30" x2="230" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="30" x2="270" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="30" x2="310" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="50" x2="330" y2="50" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="50" x2="90" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="50" x2="130" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="50" x2="170" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="50" x2="210" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="50" x2="250" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="50" x2="290" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="50" x2="70" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="70" x2="330" y2="70" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="70" x2="70" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="70" x2="110" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="70" x2="150" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="70" x2="190" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="70" x2="230" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="70" x2="270" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="70" x2="310" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="90" x2="330" y2="90" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="90" x2="90" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="90" x2="130" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="90" x2="170" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="90" x2="210" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="90" x2="250" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="90" x2="290" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="90" x2="70" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="110" x2="330" y2="110" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="110" x2="70" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="110" x2="110" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="110" x2="150" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="110" x2="190" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="110" x2="230" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="110" x2="270" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="110" x2="310" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="130" x2="330" y2="130" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="130" x2="90" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="130" x2="130" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="130" x2="170" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="130" x2="210" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="130" x2="250" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="130" x2="290" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="130" x2="70" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="150" x2="330" y2="150" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="150" x2="70" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="150" x2="110" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="150" x2="150" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="150" x2="190" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="150" x2="230" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="150" x2="270" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="150" x2="310" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="170" x2="330" y2="170" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="170" x2="90" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="170" x2="130" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="170" x2="170" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="170" x2="210" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="170" x2="250" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="170" x2="290" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="170" x2="70" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="190" x2="330" y2="190" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="190" x2="70" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="190" x2="110" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="190" x2="150" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="190" x2="190" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="190" x2="230" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="190" x2="270" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="190" x2="310" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="210" x2="330" y2="210" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="210" x2="90" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="210" x2="130" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="210" x2="170" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="210" x2="210" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="210" x2="250" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="210" x2="290" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="210" x2="70" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="230" x2="330" y2="230" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="230" x2="70" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="110" y1="230" x2="110" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="150" y1="230" x2="150" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="190" y1="230" x2="190" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="230" y1="230" x2="230" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="270" y1="230" x2="270" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="310" y1="230" x2="310" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="250" x2="330" y2="250" stroke="#A9A194" stroke-width="1.4"/><line x1="90" y1="250" x2="90" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="130" y1="250" x2="130" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="170" y1="250" x2="170" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="210" y1="250" x2="210" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="250" y1="250" x2="250" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="290" y1="250" x2="290" y2="270" stroke="#A9A194" stroke-width="1.4"/><line x1="70" y1="250" x2="70" y2="270" stroke="#A9A194" stroke-width="1.4"/><rect x="130" y="80" width="140" height="110" fill="#0B1630"/><rect x="136" y="86" width="128" height="98" rx="2" fill="url(#a2-glass)" stroke="url(#a2-alu)" stroke-width="9"/><line x1="200" y1="86" x2="200" y2="184" stroke="#DCE5EE" stroke-width="6"/><path d="M146 96 L172 96 L152 160 L146 160 Z" fill="#fff" opacity=".35"/><rect x="195" y="130" width="3" height="22" rx="1.5" fill="#44505F"/><rect x="150" y="70" width="100" height="9" rx="2" fill="#F5C518" stroke="#B8920F"/><rect x="192" y="72" width="16" height="5" rx="2" fill="#B9F6CA"/><circle cx="200" cy="74.5" r="2" fill="#16A34A"/><rect y="270" width="400" height="30" fill="#111B30"/><rect x="60" y="266" width="280" height="6" fill="#6B6559"/><path d="M92.2,226.1 L86.5,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><path d="M105.8,226.1 L106.8,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><rect x="77.1" y="261.2" width="18.9" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="97.3" y="261.2" width="20.2" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="88.5" y="172.1" width="35.1" height="54.0" rx="9.5" fill="#1F2A44"/><path d="M89.8,177.5 L100.6,226.1 L89.8,226.1 Z M122.2,177.5 L111.4,226.1 L122.2,226.1 Z" fill="#22C55E"/><rect x="89.8" y="207.2" width="32.4" height="5.4" fill="#E8FFF1" opacity=".85"/><path d="M91.2,182.9 L109.4,148.4 L136.0,120.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="136.0" cy="120.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><path d="M120.8,182.9 L134.5,142.5 L138.0,100.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="138.0" cy="100.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="104.0" y="166.7" width="8.1" height="10.8" fill="#D9A47A"/><circle cx="108.0" cy="154.6" r="16.2" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="95.8" y="151.9" width="24.3" height="8.1" rx="4.1" fill="#9FD8F2" stroke="#2A4A6A" stroke-width="1"/><path d="M89.1,149.2 A18.9,17.6 0 0 1 126.9,149.2 Z" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><rect x="85.0" y="147.8" width="45.9" height="5.4" rx="2.7" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><path d="M294.2,226.1 L294.6,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><path d="M307.8,226.1 L314.8,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><rect x="285.1" y="261.2" width="18.9" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="305.4" y="261.2" width="20.2" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="276.4" y="172.1" width="35.1" height="54.0" rx="9.5" fill="#1F2A44"/><path d="M277.8,177.5 L288.6,226.1 L277.8,226.1 Z M310.2,177.5 L299.4,226.1 L310.2,226.1 Z" fill="#22C55E"/><rect x="277.8" y="207.2" width="32.4" height="5.4" fill="#E8FFF1" opacity=".85"/><path d="M279.1,182.9 L276.6,149.3 L264.0,118.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="264.0" cy="118.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><path d="M308.9,182.9 L282.5,170.7 L262.0,150.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="262.0" cy="150.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="287.9" y="166.7" width="8.1" height="10.8" fill="#D9A47A"/><circle cx="292.0" cy="154.6" r="16.2" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="279.9" y="151.9" width="24.3" height="8.1" rx="4.1" fill="#9FD8F2" stroke="#2A4A6A" stroke-width="1"/><path d="M273.1,149.2 A18.9,17.6 0 0 1 310.9,149.2 Z" fill="#FFFFFF" stroke="#B8920F" stroke-width="1"/><rect x="269.1" y="147.8" width="45.9" height="5.4" rx="2.7" fill="#FFFFFF" stroke="#B8920F" stroke-width="1"/><rect x="318" y="214" width="26" height="12" rx="3" fill="#22C55E"/><rect x="342" y="217" width="12" height="5" fill="#44505F"/></svg>', '3': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="a3-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17294B"/><stop offset="1" stop-color="#0B1630"/></linearGradient><linearGradient id="a3-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A8EAFF"/><stop offset=".55" stop-color="#43A6DD"/><stop offset="1" stop-color="#1A5E96"/></linearGradient><linearGradient id="a3-alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F7FB"/><stop offset=".5" stop-color="#BFCAD6"/><stop offset="1" stop-color="#8793A1"/></linearGradient></defs><rect width="400" height="300" fill="url(#a3-bg)"/><rect y="270" width="400" height="30" fill="#111B30"/><rect y="268" width="400" height="4" fill="#2C3A58"/><rect x="200" y="46" width="112" height="224" rx="3" fill="url(#a3-alu)" stroke="#7B8896" stroke-width="2"/><rect x="214" y="62" width="84" height="120" rx="2" fill="url(#a3-glass)" stroke="#5A6878"/><path d="M222 70 L246 70 L224 150 L222 150 Z" fill="#fff" opacity=".35"/><rect x="214" y="196" width="84" height="58" rx="2" fill="url(#a3-alu)" stroke="#7B8896"/><rect x="288" y="118" width="7" height="60" rx="3.5" fill="#3F4A58"/><rect x="289.5" y="120" width="2" height="56" fill="#B8C6D6"/><polygon points="40,262 48,60 128,52 130,262" fill="#9BE6FF" opacity=".35" stroke="#CDEBFA" stroke-width="3"/><path d="M58 70 L92 66 L64 200 L56 200 Z" fill="#fff" opacity=".35"/><rect x="136" y="244" width="48" height="26" rx="3" fill="#B91C1C"/><rect x="136" y="244" width="48" height="6" rx="2" fill="#7F1D1D"/><rect x="154" y="238" width="12" height="8" rx="2" fill="none" stroke="#7F1D1D" stroke-width="3"/><path d="M173.4,226.1 L166.6,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><path d="M186.9,226.1 L186.8,263.9" stroke="#27324D" stroke-width="12.2" stroke-linecap="round"/><rect x="157.1" y="261.2" width="18.9" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="177.3" y="261.2" width="20.2" height="10.8" rx="4.1" fill="#3B2F2F"/><rect x="172.4" y="172.1" width="35.1" height="54.0" rx="9.5" fill="#1F2A44"/><path d="M173.8,177.5 L184.6,226.1 L173.8,226.1 Z M206.2,177.5 L195.4,226.1 L206.2,226.1 Z" fill="#22C55E"/><rect x="173.8" y="207.2" width="32.4" height="5.4" fill="#E8FFF1" opacity=".85"/><path d="M175.2,182.9 L200.0,151.7 L232.0,128.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="232.0" cy="128.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><path d="M204.8,182.9 L247.8,166.0 L286.0,140.0" stroke="#1F2A44" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="286.0" cy="140.0" r="5" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="188.8" y="166.7" width="8.1" height="10.8" fill="#D9A47A"/><circle cx="192.8" cy="154.6" r="16.2" fill="#D9A47A" stroke="#8B5A3A" stroke-width=".8"/><rect x="180.7" y="151.9" width="24.3" height="8.1" rx="4.1" fill="#9FD8F2" stroke="#2A4A6A" stroke-width="1"/><path d="M173.9,149.2 A18.9,17.6 0 0 1 211.7,149.2 Z" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><rect x="169.9" y="147.8" width="45.9" height="5.4" rx="2.7" fill="#F5C518" stroke="#B8920F" stroke-width="1"/><rect x="286" y="132" width="22" height="12" rx="3" fill="#22C55E"/><rect x="306" y="136" width="10" height="4" fill="#44505F"/><rect x="290" y="143" width="8" height="14" rx="2" fill="#16A34A"/></svg>'}
 
 ABOUT_ART = [
-    ("Illustration: an Dees fabricator cutting an aluminum window profile in the workshop", "Fabrication in the workshop"),
-    ("Illustration: two Dees artisans fitting an aluminum sliding window into a wall", "Installing a sliding window"),
-    ("Illustration: an Dees artisan fitting the handle on an aluminum and glass door", "Finishing an aluminum door"),
+    ("Illustration: an EAS fabricator cutting an aluminum window profile in the workshop", "Fabrication in the workshop"),
+    ("Illustration: two EAS artisans fitting an aluminum sliding window into a wall", "Installing a sliding window"),
+    ("Illustration: an EAS artisan fitting the handle on an aluminum and glass door", "Finishing an aluminum door"),
 ]
 
 
@@ -2296,7 +2296,7 @@ TEMPLATES = {
         <a href="{{ url_for('services') }}" class="dup-tab {{ 'active' if active_page == 'services' }}"><span class="icon">🪟</span><span>Services</span></a>
         {% if catalog_enabled %}<a href="{{ url_for('catalog') }}" class="dup-tab {{ 'active' if active_page == 'catalog' }}"><span class="icon">🛒</span><span>Catalog</span></a>{% endif %}
         <a href="{{ url_for('works') }}" class="{{ 'active' if active_page == 'works' }}"><span class="icon">📸</span><span>Our Work</span></a>
-        {% if feed_enabled %}<a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}"><span class="icon">📰</span><span>Aluminium Facts</span></a>{% endif %}
+        {% if feed_enabled %}<a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}"><span class="icon">📰</span><span>Aluminum Facts</span></a>{% endif %}
       {% endif %}
 
       {% if user %}
@@ -2322,7 +2322,7 @@ TEMPLATES = {
           <a href="{{ url_for('admin_jobs') }}" class="dup-tab {{ 'active' if active_page == 'admin_jobs' }}"><span class="icon">📋</span><span>All Jobs</span></a>
           <a href="{{ url_for('dashboard_catalog') }}" class="{{ 'active' if active_page == 'dashboard_catalog' }}"><span class="icon">🛒</span><span>Manage Catalog</span></a>
           <a href="{{ url_for('admin_site') }}" class="{{ 'active' if active_page == 'admin_site' }}"><span class="icon">🖼️</span><span>Site Content</span></a>
-          <a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}"><span class="icon">📰</span><span>Aluminium Facts Feed</span></a>
+          <a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}"><span class="icon">📰</span><span>Aluminum Facts Feed</span></a>
           <a href="{{ url_for('admin_controls') }}" class="{{ 'active' if active_page == 'admin_controls' }}"><span class="icon">🎛️</span><span>Site Controls</span></a>
           <a href="{{ url_for('admin_learning') }}" class="{{ 'active' if active_page == 'admin_learning' }}"><span class="icon">📚</span><span>Upload Tips Videos</span></a>
         {% endif %}
@@ -2331,9 +2331,9 @@ TEMPLATES = {
 
     <div class="bottom-links">
       <div class="mode-row"><span>🌗 Dark mode</span><button type="button" class="mode-switch sm" role="switch" aria-checked="{{ 'true' if dark else 'false' }}" aria-label="Dark mode" onclick="toggleMode()"><span class="ms-ico ms-sun">☀️</span><span class="ms-ico ms-moon">🌙</span><span class="ms-knob"></span></button></div>
-      <a href="{{ url_for('about') }}" class="{{ 'active' if active_page == 'about' }}"><span class="icon">ℹ️</span><span>About Dees</span></a>
+      <a href="{{ url_for('about') }}" class="{{ 'active' if active_page == 'about' }}"><span class="icon">ℹ️</span><span>About EAS</span></a>
       {% if user and user.role in ('customer', 'artisan') %}
-        <a href="{{ url_for('contact_support') }}" class="dup-tab"><span class="icon">💬</span><span>Contact Dees</span></a>
+        <a href="{{ url_for('contact_support') }}" class="dup-tab"><span class="icon">💬</span><span>Contact EAS</span></a>
         <a href="{{ url_for('support_feedback') }}"><span class="icon">📝</span><span>Feedback</span></a>
         <a href="{{ url_for('support_bug') }}"><span class="icon">🐞</span><span>Report a Bug</span></a>
       {% elif not user %}
@@ -2480,8 +2480,8 @@ TEMPLATES = {
       <div class="footer-grid">
         <div class="footer-brand">
           <div class="footer-logo">{% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}<span class="nav-word">{{ BRAND_NAME }}<span>.</span></span></div>
-          <p class="footer-motto">Crafted in Aluminium. Built to Beautify.</p>
-          <p>Dees is starting with its own team of aluminum (alloy) fabricators. Every job runs through Dees, and you pay Dees.</p>
+          <p class="footer-motto">Crafted in Aluminum. Built to Beautify.</p>
+          <p>EAS is starting with its own team of aluminum (alloy) fabricators. Every job runs through EAS, and you pay EAS.</p>
         </div>
         <div class="footer-col">
           <h4>Explore</h4>
@@ -2504,7 +2504,7 @@ TEMPLATES = {
           {% if contact.whatsapp %}<a href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">💬 WhatsApp</a>{% endif %}
           {% if contact.email %}<a href="mailto:{{ contact.email }}">✉️ {{ contact.email }}</a>{% endif %}
           {% if contact.address %}<span>📍 {{ contact.address }}</span>{% endif %}
-          {% if not (contact.phone or contact.whatsapp or contact.email or contact.address) %}<span>Sign up to chat with Dees directly.</span>{% endif %}
+          {% if not (contact.phone or contact.whatsapp or contact.email or contact.address) %}<span>Sign up to chat with EAS directly.</span>{% endif %}
         </div>
       </div>
       <div class="footer-bottom">© {{ current_year }} {{ BRAND_NAME }}. All rights reserved. <span class="footer-legal"><a href="{{ url_for('terms') }}">Terms &amp; Conditions</a><a href="{{ url_for('privacy') }}">Privacy Policy</a></span></div>
@@ -2905,11 +2905,11 @@ if (location.hash.indexOf('#reviews-') === 0) {
 <script>
 window.startAndyTour = function() {
   var defs = [
-    {sel: '.hero-name', title: 'Welcome to DEES 😊', text: "Let me show you around. It takes about 20 seconds."},
+    {sel: '.hero-name', title: 'Welcome to EAS 😊', text: "Let me show you around. It takes about 20 seconds."},
     {sel: 'a[href$="/catalog"]', title: 'Catalogue 🛒', text: 'Browse windows, doors and more, with prices and sizes, ready to order.'},
-    {sel: '.sidebar a[href$="/request-service"]', title: 'Request a Service 🛠️', text: 'Need something fixed or built? Start a request here and Dees takes it from there.'},
-    {sel: '.sidebar a[href$="/notifications"]', title: 'Notifications 🔔', text: 'A green number shows up here whenever Dees or your artisan replies.'},
-    {sel: '.help-icon-btn, .sidebar a[href$="/contact-support"]', title: 'Talk to Dees 💬', text: 'Tap here any time to chat directly, with photos and files.'},
+    {sel: '.sidebar a[href$="/request-service"]', title: 'Request a Service 🛠️', text: 'Need something fixed or built? Start a request here and EAS takes it from there.'},
+    {sel: '.sidebar a[href$="/notifications"]', title: 'Notifications 🔔', text: 'A green number shows up here whenever EAS or your artisan replies.'},
+    {sel: '.help-icon-btn, .sidebar a[href$="/contact-support"]', title: 'Talk to EAS 💬', text: 'Tap here any time to chat directly, with photos and files.'},
     {sel: '.bottom-tabs button', title: 'More ⚙️', text: 'Your cart, measurements, notifications, settings and everything else live in this menu.'},
     {sel: '.sidebar a[href$="/settings"]', title: 'Settings ⚙️', text: 'Change your profile, theme and dark mode here.'}
   ];
@@ -2925,7 +2925,7 @@ window.startAndyTour = function() {
 
   var steps = [];
   defs.forEach(function(d) { var el = visible(d.sel); if (el) steps.push({el: el, title: d.title, text: d.text}); });
-  steps.push({el: null, title: "You're all set 🎉", text: 'Welcome to the family. Go ahead and explore DEES.'});
+  steps.push({el: null, title: "You're all set 🎉", text: 'Welcome to the family. Go ahead and explore EAS.'});
 
   var block = document.createElement('div'); block.className = 'tour-block';
   var spot = document.createElement('div'); spot.className = 'tour-spot';
@@ -3065,9 +3065,9 @@ window.startAndyTour = function() {
     btn.textContent = 'Check again'; btn.dataset.mode = 'recheck'; btn.disabled = false; allowSkip(); openGate();
   }
   function showIOS() {
-    titleEl.textContent = 'Add Dees to your Home Screen';
-    textEl.textContent = 'On iPhone, notifications only work once Dees is added to your Home Screen.';
-    setSteps(['Tap the Share button in Safari.', 'Choose Add to Home Screen.', 'Open Dees from your Home Screen and log in again.']);
+    titleEl.textContent = 'Add EAS to your Home Screen';
+    textEl.textContent = 'On iPhone, notifications only work once EAS is added to your Home Screen.';
+    setSteps(['Tap the Share button in Safari.', 'Choose Add to Home Screen.', 'Open EAS from your Home Screen and log in again.']);
     btn.style.display = 'none'; allowSkip(); openGate();
   }
   function turnOn() {
@@ -3137,7 +3137,7 @@ window.startAndyTour = function() {
     <div id="signupForm">
       <h3 class="modal-headline">Let's get you set up 👋</h3>
       {% for c, m in get_flashed_messages(with_categories=true) %}{% if c == 'signup_error' %}<div class="auth-err" role="alert">{{ m }}</div>{% endif %}{% endfor %}
-      <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">A free account is all it takes to request a service, chat with Dees, and start browsing.</p>
+      <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">A free account is all it takes to request a service, chat with EAS, and start browsing.</p>
       <form class="auth-form" method="POST" action="{{ url_for('signup_customer') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="name" placeholder="Full name" autocomplete="name" required>
         <input type="email" name="email" placeholder="Email address" autocomplete="email" required>
@@ -3164,7 +3164,7 @@ window.startAndyTour = function() {
         <a href="{{ url_for('forgot_password') }}" style="color:var(--text-muted);">Forgot your password?</a>
       </p>
       <p style="font-size:12px;text-align:center;margin-top:4px;color:var(--text-muted);">
-        New to Dees? <a href="#" style="color:var(--accent);font-weight:600;" onclick="showStep('signupForm')">Create an account</a>
+        New to EAS? <a href="#" style="color:var(--accent);font-weight:600;" onclick="showStep('signupForm')">Create an account</a>
       </p>
     </div>
 
@@ -3236,8 +3236,8 @@ MORE_TEMPLATES_1 = {
   </div>
   {% endif %}
   <div class="hero-overlay">
-    <div class="hero-kicker">Dees Aluminium</div>
-    <h1 class="hero-name hero-headline">Aluminium windows, doors and partitions</h1>
+    <div class="hero-kicker">Engineered Aluminum Solutions</div>
+    <h1 class="hero-name hero-headline">Aluminum windows, doors and partitions</h1>
     {% set old_tag = "Connecting you with trusted artisans when you need them." %}
     <p class="hero-title">{% if site.tagline and site.tagline != old_tag %}{{ site.tagline }}{% else %}Choose a product, send your size and agree the price with us in chat. We make it and deliver it.{% endif %}</p>
     {% if not user or user.role == 'customer' %}
@@ -3298,7 +3298,7 @@ MORE_TEMPLATES_1 = {
     <p class="lp-lead">These are designed around your space. We take measurements, discuss the design and give you an individual quotation.</p>
   </div>
   <div class="cs-grid">
-    {% for cat, blurb in [('Partitions', 'Office and home partitions planned to your layout.'), ('Curtain Walls', 'Glass and aluminium fronts planned to your building.')] %}
+    {% for cat, blurb in [('Partitions', 'Office and home partitions planned to your layout.'), ('Curtain Walls', 'Glass and aluminum fronts planned to your building.')] %}
     <article class="cs-card">
       <div class="cs-gallery">
         {% if partition_showcase[cat] %}{% for ph in partition_showcase[cat][:3] %}{% set pu = ph|photo_url("works") %}<div class="cs-ph" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ cat }}" loading="lazy"></div>{% endfor %}
@@ -3316,11 +3316,11 @@ MORE_TEMPLATES_1 = {
 <section class="lp-section" id="services">
   <div class="lp-head reveal">
     <span class="lp-eyebrow">All services</span>
-    <h2 class="lp-title">What Dees offers</h2>
+    <h2 class="lp-title">What EAS offers</h2>
     <p class="lp-lead">{% if site.what_offers %}{{ site.what_offers }}{% else %}Aluminum (alloy) windows, doors, partitions, curtain walls and maintenance, made and fitted by our own artisans.{% endif %}</p>
   </div>
   {% set req_href = url_for('request_service') if (user and user.role == 'customer') else ('#' if (not user or not catalog_enabled) else url_for('catalog')) %}
-  <div class="carousel carousel-cards" data-carousel role="region" aria-roledescription="carousel" aria-label="Dees services">
+  <div class="carousel carousel-cards" data-carousel role="region" aria-roledescription="carousel" aria-label="EAS services">
     <div class="carousel-track" tabindex="0">
       <a class="svc-card" href="{{ url_for("services") }}#windows">
         <div class="svc-art svc-art-1"><svg viewBox="0 0 400 300" class="svc-svg" role="img" aria-label="3D aluminum sliding window"><defs>
@@ -3397,11 +3397,11 @@ MORE_TEMPLATES_1 = {
 </section>
 
 <section class="lp-section" id="why-andy">
-  <div class="lp-head reveal"><span class="lp-eyebrow">Why Dees</span><h2 class="lp-title">Why choose Dees</h2></div>
+  <div class="lp-head reveal"><span class="lp-eyebrow">Why EAS</span><h2 class="lp-title">Why choose EAS</h2></div>
   <div class="why-grid">
-    <div class="why-item reveal" style="--d:0ms"><span class="why-ico">🧰</span><div><h3>Made and delivered by Dees</h3><p>Our own team makes, delivers and fits your windows, doors and partitions.</p></div></div>
-    <div class="why-item reveal" style="--d:80ms"><span class="why-ico">💬</span><div><h3>One place for the job</h3><p>Request, chat with Dees and follow the status in the app.</p></div></div>
-    <div class="why-item reveal" style="--d:160ms"><span class="why-ico">🔒</span><div><h3>Pay Dees directly</h3><p>Agree the final price in chat first. Nothing starts until you confirm.</p></div></div>
+    <div class="why-item reveal" style="--d:0ms"><span class="why-ico">🧰</span><div><h3>Made and delivered by EAS</h3><p>Our own team makes, delivers and fits your windows, doors and partitions.</p></div></div>
+    <div class="why-item reveal" style="--d:80ms"><span class="why-ico">💬</span><div><h3>One place for the job</h3><p>Request, chat with EAS and follow the status in the app.</p></div></div>
+    <div class="why-item reveal" style="--d:160ms"><span class="why-ico">🔒</span><div><h3>Pay EAS directly</h3><p>Agree the final price in chat first. Nothing starts until you confirm.</p></div></div>
     <div class="why-item reveal" style="--d:240ms"><span class="why-ico">📸</span><div><h3>See what we make</h3><p>Browse our catalogue, with photos of every window, door and partition.</p></div></div>
   </div>
 </section>
@@ -3410,7 +3410,7 @@ MORE_TEMPLATES_1 = {
   <div class="lp-head reveal">
     <span class="lp-eyebrow">Built to Trust</span>
     <h2 class="lp-title">Our catalogue</h2>
-    <p class="lp-lead">Windows, doors and partitions made and delivered by Dees. Agree the final price in chat before we start.</p>
+    <p class="lp-lead">Windows, doors and partitions made and delivered by EAS. Agree the final price in chat before we start.</p>
   </div>
   {% if catalogue_strip %}
   <div class="tr-strip">{% for p in catalogue_strip %}{% set pu = p.image_filename|photo_url("products") %}<a class="tr-ph" href="{{ url_for('catalog', cat=p.category) }}" style="--bg:url('{{ pu }}');"><img src="{{ pu }}" alt="{{ p.name }}" loading="lazy"></a>{% endfor %}</div>
@@ -3421,7 +3421,7 @@ MORE_TEMPLATES_1 = {
 {% if todays_fact %}
 <section class="lp-section" id="todays-fact" style="padding-bottom:0;">
   <a href="{{ url_for('feed') }}#fact-{{ todays_fact.id }}" class="info-card reveal" style="display:block;text-decoration:none;color:inherit;">
-    <span class="lp-eyebrow">📰 Today's aluminium fact</span>
+    <span class="lp-eyebrow">📰 Today's aluminum fact</span>
     <div style="display:flex;gap:14px;align-items:flex-start;margin-top:8px;">
       {% if todays_fact.image %}<img src="{{ todays_fact.image|photo_url('feed') }}" alt="" loading="lazy" style="width:96px;height:96px;object-fit:cover;border-radius:12px;flex:none;">{% endif %}
       <div style="font-size:16px;line-height:1.55;">{{ todays_fact.body[:220] }}{% if todays_fact.body|length > 220 %}…{% endif %}
@@ -3464,21 +3464,21 @@ MORE_TEMPLATES_1 = {
 
 "_about_section.html": '''<div class="about-grid">
   <div class="about-text">
-    <div class="owner-card reveal"><img src="/cimg/owner.jpg" alt="Orji Daniel Precious" width="88" height="88" loading="lazy"><div><b>Orji Daniel Precious</b><span>Dees Aluminium</span></div></div>
+    <div class="owner-card reveal"><img src="/cimg/owner.jpg" alt="Orji Daniel Precious" width="88" height="88" loading="lazy"><div><b>Orji Daniel Precious</b><span>Engineered Aluminum Solutions</span></div></div>
     <div class="lp-head reveal">
       <span class="lp-eyebrow">About</span>
-      <h2 class="lp-title">About Dees</h2>
-      <p class="lp-lead">{% if site.about_text %}{{ site.about_text }}{% else %}Dees Aluminium makes aluminium windows, doors and partitions, and delivers them to you.{% endif %}</p>
+      <h2 class="lp-title">About EAS</h2>
+      <p class="lp-lead">{% if site.about_text %}{{ site.about_text }}{% else %}Engineered Aluminum Solutions makes aluminum windows, doors and partitions, and delivers them to you.{% endif %}</p>
     </div>
     <div class="about-points">
-      <div class="about-point reveal" style="--d:0ms"><span class="ap-ico">🎯</span><div><h3>What we do</h3><p>We make aluminium windows, doors and partitions, and we deliver them.</p></div></div>
+      <div class="about-point reveal" style="--d:0ms"><span class="ap-ico">🎯</span><div><h3>What we do</h3><p>We make aluminum windows, doors and partitions, and we deliver them.</p></div></div>
       <div class="about-point reveal" style="--d:80ms"><span class="ap-ico">🧩</span><div><h3>How ordering works</h3><p>Pick a product, send your size, agree the price with us in chat, then we make it and deliver it.</p></div></div>
     </div>
     <a class="btn btn-outline about-link" href="{{ url_for('works') }}">See our work →</a>
   </div>
 
   <div class="about-media reveal">
-    <div class="carousel carousel-hero" data-carousel role="region" aria-roledescription="carousel" aria-label="Dees at work">
+    <div class="carousel carousel-hero" data-carousel role="region" aria-roledescription="carousel" aria-label="EAS at work">
       <div class="carousel-track" tabindex="0">
         {% for sl in about_slides %}
         <figure class="slide" role="group" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ about_slides|length }}">
@@ -3504,14 +3504,14 @@ MORE_TEMPLATES_1 = {
 ''',
 
 "request_service.html": '''{% extends "base.html" %}
-{% block title %}Request a Service | DEES{% endblock %}
+{% block title %}Request a Service | EAS{% endblock %}
 {% block content %}
 <div class="rq-chat" id="rq">
   <div class="rq-head">
     <div class="rq-avatar" aria-hidden="true">A</div>
-    <div><div class="rq-name">Dees</div><div class="rq-status"><span class="rq-dot"></span>Service desk</div></div>
+    <div><div class="rq-name">EAS</div><div class="rq-status"><span class="rq-dot"></span>Service desk</div></div>
   </div>
-  <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Conversation with Dees"></div>
+  <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Conversation with EAS"></div>
   <div class="rq-quick" id="rqQuick"></div>
   <form class="rq-composer" id="rqComposer" autocomplete="off">
     <button type="button" class="rq-attach" id="rqAttach" aria-label="Attach photos or files" disabled>📎</button>
@@ -3574,7 +3574,7 @@ MORE_TEMPLATES_1 = {
 
   function askCategory() {
     st.step = 'category';
-    say('Hi ' + esc(FIRST) + ' 👋 I\\'m Dees. What can we help you with today?', function() {
+    say('Hi ' + esc(FIRST) + ' 👋 I\\'m EAS. What can we help you with today?', function() {
       setQuick(CHIPS.map(function(c) { return { label: c.label, fn: function() { pick(c.value, c.label); } }; }));
     });
   }
@@ -3655,7 +3655,7 @@ MORE_TEMPLATES_1 = {
 
   if (PRE) {
     st.category = PRE; st.label = PRE_LABEL;
-    say('Hi ' + esc(FIRST) + ' 👋 I\\'m Dees. I see you\\'re interested in <b>' + esc(PRE_LABEL) + '</b>.', function() { askDetails(false); });
+    say('Hi ' + esc(FIRST) + ' 👋 I\\'m EAS. I see you\\'re interested in <b>' + esc(PRE_LABEL) + '</b>.', function() { askDetails(false); });
   } else { askCategory(); }
 })();
 </script>
@@ -3708,9 +3708,9 @@ MORE_TEMPLATES_1 = {
     Account name: <b>{{ BANK_ACCOUNT_NAME }}</b><br>
     Account number: <b>{{ BANK_ACCOUNT_NUMBER }}</b> ({{ BANK_NAME }})<br>
     Reference: <b>ANDY-{{ job.id }}</b><br>
-    <span style="color:var(--text-muted);font-size:13px;">We will be using Paystack or OPay Cashier callback payments for a faster and safer request. Until then, transfer the exact amount and tap the button below. Pay Dees only, never the artisan.</span>
+    <span style="color:var(--text-muted);font-size:13px;">We will be using Paystack or OPay Cashier callback payments for a faster and safer request. Until then, transfer the exact amount and tap the button below. Pay EAS only, never the artisan.</span>
     {% if job.transfer_claimed %}
-      <div style="margin-top:8px;"><b>⏳ Waiting for Dees to confirm your transfer.</b></div>
+      <div style="margin-top:8px;"><b>⏳ Waiting for EAS to confirm your transfer.</b></div>
     {% else %}
       <form method="POST" action="{{ url_for('claim_transfer', job_id=job.id) }}" style="margin-top:10px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-gold" type="submit" style="width:100%;">I have paid ₦{{ "{:,}".format(job.amount) }}</button>
@@ -3808,17 +3808,17 @@ MORE_TEMPLATES_1 = {
 
 {% if job.category not in ('General Support', 'Feedback', 'Bug Report') and job.status in ('submitted', 'assigned', 'in_progress') %}
   {% if is_customer_view %}
-  <div class="info-card pay-note">💳 <b>Pay Dees only.</b> Never pay the artisan directly. Your artisan is paid by Dees after the job is done.</div>
+  <div class="info-card pay-note">💳 <b>Pay EAS only.</b> Never pay the artisan directly. Your artisan is paid by EAS after the job is done.</div>
   {% elif user.role == 'artisan' %}
-  <div class="info-card pay-note">💳 Dees pays you after the job is complete. Do not ask for or accept payment from the client.</div>
+  <div class="info-card pay-note">💳 EAS pays you after the job is complete. Do not ask for or accept payment from the client.</div>
   {% endif %}
 {% endif %}
 {% if is_customer_view and job.status in ('submitted', 'assigned', 'in_progress') and job.category not in ('General Support', 'Feedback', 'Bug Report') %}
   {% if job.cancel_requested %}
-  <div class="info-card" style="margin-bottom:16px;font-size:14px;">⏳ Your cancellation request is with Dees. We will reply here.</div>
+  <div class="info-card" style="margin-bottom:16px;font-size:14px;">⏳ Your cancellation request is with EAS. We will reply here.</div>
   {% else %}
   {% set needs_review = job.status == 'in_progress' or job.transfer_claimed %}
-  <form method="POST" action="{{ url_for('cancel_job', job_id=job.id) }}" style="margin-bottom:16px;" onsubmit="return confirm('{{ 'Ask Dees to cancel this job?' if needs_review else 'Cancel this request?' }}');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <form method="POST" action="{{ url_for('cancel_job', job_id=job.id) }}" style="margin-bottom:16px;" onsubmit="return confirm('{{ 'Ask EAS to cancel this job?' if needs_review else 'Cancel this request?' }}');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="text" name="reason" maxlength="300" placeholder="Reason (optional)" style="width:100%;margin-bottom:8px;">
     <button class="btn btn-outline" type="submit" style="width:100%;">{{ 'Request cancellation' if needs_review else 'Cancel this request' }}</button>
   </form>
@@ -3845,7 +3845,7 @@ MORE_TEMPLATES_1 = {
       </select>
       <label style="font-size:12px;color:var(--text-muted);">Track</label>
       <select name="track">
-        <option value="standard" {{ 'selected' if job.track == 'standard' }}>Standard Dees Job</option>
+        <option value="standard" {{ 'selected' if job.track == 'standard' }}>Standard EAS Job</option>
         <option value="eas" {{ 'selected' if job.track == 'eas' }}>Large Project → EAS</option>
       </select>
       <label style="font-size:12px;color:var(--text-muted);">Status</label>
@@ -4266,7 +4266,7 @@ function filterChats() {
 {% block content %}
 
 <div class="section-title">📚 Upload Learning Center Content</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Posted as "Dees Team" — visible to everyone in the Learning Center.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Posted as "EAS Team" — visible to everyone in the Learning Center.</p>
 
 <div class="section">
   <div class="section-title" style="font-size:14px;">Upload a how-to clip (free)</div>
@@ -4357,9 +4357,9 @@ function filterChats() {
   <form method="POST" action="{{ url_for('admin_site') }}" class="auth-form" style="max-width:520px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label style="font-size:12px;color:var(--text-muted);">Tagline (shown in the hero)</label>
     <input type="text" name="tagline" value="{{ site.tagline }}" required>
-    <label style="font-size:12px;color:var(--text-muted);">"What Dees Offers" text</label>
+    <label style="font-size:12px;color:var(--text-muted);">"What EAS Offers" text</label>
     <textarea name="what_offers" rows="4">{{ site.what_offers }}</textarea>
-    <label style="font-size:12px;color:var(--text-muted);">About Dees text</label>
+    <label style="font-size:12px;color:var(--text-muted);">About EAS text</label>
     <textarea name="about_text" rows="5">{{ site.about_text }}</textarea>
     <button class="btn btn-purple" type="submit">Save</button>
   </form>
@@ -4408,7 +4408,7 @@ function filterChats() {
   {% set toggles = [('maintenance_mode','🚧 Maintenance Mode','Take the whole site offline except for you'),
                      ('signups_enabled','✍️ New Sign-ups','Let new clients create accounts'),
                      ('catalog_enabled','🛒 Catalog','Browsing, cart, and checkout'),
-                     ('feed_enabled','📰 Aluminium Facts Feed','Daily facts you post, with questions from clients'),
+                     ('feed_enabled','📰 Aluminum Facts Feed','Daily facts you post, with questions from clients'),
                      ('reels_enabled','🎬 Reels','Free how-to video feed'),
                      ('tipped_videos_enabled','⭐ Tipped Videos','The Coming Soon paid videos page'),
                      ('measure_enabled','📐 Measurement Assistant','Camera window measurement tool')] %}
@@ -4566,12 +4566,12 @@ MORE_TEMPLATES_3 = {
 <div class="cat-head">
   <div>
     <div class="section-title" style="margin-bottom:4px;">🛒 Product Catalogue</div>
-    <p class="cat-sub">Browse our windows and doors, choose one, and tell us the details. Dees confirms your final price and transport.</p>
+    <p class="cat-sub">Browse our windows and doors, choose one, and tell us the details. EAS confirms your final price and transport.</p>
   </div>
   {% if user and user.role == 'customer' %}<a class="cat-cart" href="{{ url_for('cart') }}">🧺 My cart</a>{% endif %}
 </div>
 
-<p class="price-note">Prices shown are standard starting prices. Your final price depends on the colour, size, thickness, glass, burglary protection and where it is delivered, and is confirmed by Dees after you send your details.</p>
+<p class="price-note">Prices shown are standard starting prices. Your final price depends on the colour, size, thickness, glass, burglary protection and where it is delivered, and is confirmed by EAS after you send your details.</p>
 
 <div class="cat-filter-row" role="navigation" aria-label="Product categories">
   <a href="{{ url_for('catalog') }}" class="cat-filter {{ 'active' if not active_cat }}">All <span>{{ total_products }}</span></a>
@@ -4804,7 +4804,7 @@ MORE_TEMPLATES_3 = {
 "admin_works.html": '''{% extends "base.html" %}
 {% block content %}
 <div class="section-title">📸 Upload Our Work</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Show clients the windows and doors you have finished. Everything here appears on the public <b>Our Work</b> page as DEES's work.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Show clients the windows and doors you have finished. Everything here appears on the public <b>Our Work</b> page as EAS's work.</p>
 
 <div class="settings-card">
   <div class="settings-card-title">Upload a finished job</div>
@@ -4857,7 +4857,7 @@ MORE_TEMPLATES_3 = {
 "artisan_work.html": '''{% extends "base.html" %}
 {% block content %}
 <div class="section-title">📸 My Completed Work</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Upload photos of jobs you have finished. Dees checks each one first. Approved work appears on the public Our Work page as DEES's work.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">Upload photos of jobs you have finished. EAS checks each one first. Approved work appears on the public Our Work page as EAS's work.</p>
 
 <div class="settings-card">
   <div class="settings-card-title">Add a finished job</div>
@@ -4868,7 +4868,7 @@ MORE_TEMPLATES_3 = {
     <input type="file" name="photos" accept="{{ '.jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.m4v' if VIDEOS_ENABLED else '.jpg,.jpeg,.png,.webp' }}" multiple required data-maxmb="95">
     <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on photos</label>
     <p style="font-size:12px;color:var(--text-muted);">Up to 8 photos or videos (videos keep their sound, under 95 MB each). Do not show client names or phone numbers.</p>
-    <button class="btn btn-purple" type="submit">Send to Dees for review</button>
+    <button class="btn btn-purple" type="submit">Send to EAS for review</button>
   </form>
 </div>
 
@@ -4877,7 +4877,7 @@ MORE_TEMPLATES_3 = {
   <div class="feed-post">
     <div class="job-title" style="margin-bottom:6px;">{{ w.title }}
       <span class="work-status work-status-{{ w.status }}">{{ {'pending':'⏳ Waiting for review','approved':'✅ Live','rejected':'❌ Not approved'}[w.status] }}</span></div>
-    {% if w.status == 'rejected' and w.reject_reason %}<div class="feed-post-caption" style="color:#ef4444;">Dees says: {{ w.reject_reason }}</div>{% endif %}
+    {% if w.status == 'rejected' and w.reject_reason %}<div class="feed-post-caption" style="color:#ef4444;">EAS says: {{ w.reject_reason }}</div>{% endif %}
     {% if w.photos %}<div class="gal {{ 'single' if w.photos|length == 1 }}">{% for ph in w.photos %}{% set pu = ph.filename|photo_url("works") %}{% if ph.kind == 'video' %}<video class="gal-video" src="{{ pu }}#t=0.1" controls playsinline preload="metadata"></video>{% else %}<img src="{{ pu }}" alt="{{ w.title }}" loading="lazy" data-lightbox="mw{{ w.id }}" data-full="{{ pu }}" data-caption="{{ w.title }}">{% endif %}{% endfor %}</div>{% endif %}
     {% if w.status != 'approved' %}
       <form method="POST" style="margin-top:10px;" onsubmit="return confirm('Remove this submission?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -4894,30 +4894,30 @@ MORE_TEMPLATES_3 = {
 "terms.html": '''{% extends "base.html" %}
 {% block content %}
 <div class="legal">
-  <h1>Dees Terms &amp; Conditions</h1>
+  <h1>EAS Terms &amp; Conditions</h1>
   <div class="legal-date">Effective date: 24 October 2026</div>
 
-  <p>Welcome to Dees, a platform designed to connect clients with service providers for aluminum fabrication, window and door installation, repairs, and other related services.</p>
-  <p>By accessing or using Dees, you agree to these Terms and Conditions. Please read them carefully before using the platform.</p>
+  <p>Welcome to EAS, a platform designed to connect clients with service providers for aluminum fabrication, window and door installation, repairs, and other related services.</p>
+  <p>By accessing or using EAS, you agree to these Terms and Conditions. Please read them carefully before using the platform.</p>
 
-  <h2>1. About Dees</h2>
-  <p>Dees is an aluminum service platform. Dees is starting with its own team of artisans: aluminum fabricators, also known as alloy artisans, who work as Dees's staff. When you send a service request, Dees assigns one of its artisans to your job and provides in-app chat, job coordination and related tools.</p>
-  <p>In future, Dees may also connect clients with other approved service providers. If that happens, these Terms or the relevant job details will say so.</p>
+  <h2>1. About EAS</h2>
+  <p>EAS is an aluminum service platform. EAS is starting with its own team of artisans: aluminum fabricators, also known as alloy artisans, who work as EAS's staff. When you send a service request, EAS assigns one of its artisans to your job and provides in-app chat, job coordination and related tools.</p>
+  <p>In future, EAS may also connect clients with other approved service providers. If that happens, these Terms or the relevant job details will say so.</p>
 
   <h2>2. Eligibility and Account Registration</h2>
-  <p>To use Dees, you must be at least 18 years old and you agree to:</p>
+  <p>To use EAS, you must be at least 18 years old and you agree to:</p>
   <ul>
     <li>Provide accurate and truthful information when creating an account.</li>
     <li>Keep your login credentials secure.</li>
     <li>Use your account only for lawful purposes.</li>
     <li>Update your information when necessary.</li>
-    <li>Notify Dees if you suspect unauthorized access to your account.</li>
+    <li>Notify EAS if you suspect unauthorized access to your account.</li>
   </ul>
   <p>You must not impersonate another person, create accounts using false identities, or use the platform to deceive other users.</p>
-  <p>Dees reserves the right to restrict or suspend accounts involved in suspected fraud, abuse, or violations of these Terms, subject to applicable law.</p>
+  <p>EAS reserves the right to restrict or suspend accounts involved in suspected fraud, abuse, or violations of these Terms, subject to applicable law.</p>
 
   <h2>3. Client Responsibilities</h2>
-  <p>Clients using Dees agree to:</p>
+  <p>Clients using EAS agree to:</p>
   <ul>
     <li>Provide accurate descriptions of the services they require.</li>
     <li>Supply correct contact details and relevant job information.</li>
@@ -4928,10 +4928,10 @@ MORE_TEMPLATES_3 = {
     <li>Ensure that the work location is reasonably safe for the service provider.</li>
   </ul>
   <p>Clients should inspect completed work and communicate any concerns promptly.</p>
-  <p>Clients must not use Dees to request illegal services, harass workers, or engage in fraudulent activities.</p>
+  <p>Clients must not use EAS to request illegal services, harass workers, or engage in fraudulent activities.</p>
 
   <h2>4. Service Provider Responsibilities</h2>
-  <p>Service providers (also called artisans) are Dees's staff and join Dees by invitation. Service providers using Dees agree to:</p>
+  <p>Service providers (also called artisans) are EAS's staff and join EAS by invitation. Service providers using EAS agree to:</p>
   <ul>
     <li>Provide accurate information about their identity, qualifications, experience, and services.</li>
     <li>Accept only jobs they are reasonably capable of completing.</li>
@@ -4942,13 +4942,13 @@ MORE_TEMPLATES_3 = {
     <li>Follow applicable safety requirements, building regulations, and other relevant laws.</li>
     <li>Notify clients promptly of delays, unexpected costs, or circumstances that may affect the job.</li>
     <li>Avoid misleading claims, fraudulent conduct, and unauthorized charges.</li>
-    <li>Never ask for or accept payment directly from a client. All payments go to Dees.</li>
+    <li>Never ask for or accept payment directly from a client. All payments go to EAS.</li>
   </ul>
   <p>Service providers must not claim qualifications, certifications, or experience they do not possess.</p>
 
   <h2>5. Service Requests and Agreements</h2>
-  <p>Submitting a service request through Dees does not automatically guarantee that a service provider will accept or be assigned to the job. Dees decides which service provider, if any, is assigned to a request. So that the job can be done, Dees may share your request details, photos, files and chat messages with the assigned service provider.</p>
-  <p>Before work begins, the client and Dees should clearly agree on:</p>
+  <p>Submitting a service request through EAS does not automatically guarantee that a service provider will accept or be assigned to the job. EAS decides which service provider, if any, is assigned to a request. So that the job can be done, EAS may share your request details, photos, files and chat messages with the assigned service provider.</p>
+  <p>Before work begins, the client and EAS should clearly agree on:</p>
   <ul>
     <li>The exact work to be performed.</li>
     <li>The total price or pricing method.</li>
@@ -4957,45 +4957,45 @@ MORE_TEMPLATES_3 = {
     <li>The expected start date and completion time.</li>
     <li>Any additional charges that may arise from changes to the original job.</li>
   </ul>
-  <p>Any change to the agreed scope of work should be communicated to Dees and accepted by the client before the additional work is carried out.</p>
-  <p>Dees may introduce additional job confirmation or tracking features as the platform develops.</p>
+  <p>Any change to the agreed scope of work should be communicated to EAS and accepted by the client before the additional work is carried out.</p>
+  <p>EAS may introduce additional job confirmation or tracking features as the platform develops.</p>
 
   <h2>6. Pricing and Payments</h2>
-  <p>Clients and Dees must ensure that the price and payment arrangements for a job are clearly understood before work begins.</p>
-  <p><b>All payments for jobs arranged through Dees must be made to Dees.</b> Clients must not pay service providers directly, and service providers must not ask for or accept payment directly from clients.</p>
-  <p>Dees pays the service provider after the job is completed. Where payment is made in the app, the agreed amount is held by Dees and released to the service provider when the job is marked complete. Where in-app payment is not available, Dees will share payment details in the job chat.</p>
-  <p>If Dees cancels a job that has already been paid for, Dees will return the amount to the client (to their wallet where the payment was made in the app). Phone numbers and similar contact details shared in chat may be hidden by the platform.</p>
+  <p>Clients and EAS must ensure that the price and payment arrangements for a job are clearly understood before work begins.</p>
+  <p><b>All payments for jobs arranged through EAS must be made to EAS.</b> Clients must not pay service providers directly, and service providers must not ask for or accept payment directly from clients.</p>
+  <p>EAS pays the service provider after the job is completed. Where payment is made in the app, the agreed amount is held by EAS and released to the service provider when the job is marked complete. Where in-app payment is not available, EAS will share payment details in the job chat.</p>
+  <p>If EAS cancels a job that has already been paid for, EAS will return the amount to the client (to their wallet where the payment was made in the app). Phone numbers and similar contact details shared in chat may be hidden by the platform.</p>
   <p>Clients must not knowingly withhold an agreed payment for properly completed work in violation of their agreement.</p>
-  <p>Any payment-related procedures introduced by Dees will be communicated to users through the relevant platform features or notices.</p>
+  <p>Any payment-related procedures introduced by EAS will be communicated to users through the relevant platform features or notices.</p>
 
   <h2>7. Quality of Work and Workmanship</h2>
   <p>Service providers are expected to perform work with reasonable care and skill consistent with the agreed service.</p>
   <p>For aluminum-related services, clients and service providers should agree in advance on relevant specifications, including measurements, materials, finishes, hardware, installation requirements, and other applicable details.</p>
-  <p><b>Measurements from the Dees tools are estimates only.</b> The Measure a Window tool and any photo-based measurement can be wrong. Always confirm the real size with a tape measure before anything is cut or fabricated.</p>
-  <p>Dees encourages both parties to document important specifications and approvals before fabrication or installation begins.</p>
-  <p>Dees may review complaints about service quality and take appropriate action against users who repeatedly engage in dishonest, unsafe, or unprofessional conduct.</p>
-  <p>Unless expressly agreed otherwise in writing, Dees does not automatically provide a separate written warranty beyond what is agreed for the job or required by law. Any warranty offered must be communicated clearly to the client.</p>
+  <p><b>Measurements from the EAS tools are estimates only.</b> The Measure a Window tool and any photo-based measurement can be wrong. Always confirm the real size with a tape measure before anything is cut or fabricated.</p>
+  <p>EAS encourages both parties to document important specifications and approvals before fabrication or installation begins.</p>
+  <p>EAS may review complaints about service quality and take appropriate action against users who repeatedly engage in dishonest, unsafe, or unprofessional conduct.</p>
+  <p>Unless expressly agreed otherwise in writing, EAS does not automatically provide a separate written warranty beyond what is agreed for the job or required by law. Any warranty offered must be communicated clearly to the client.</p>
 
-  <h2>8. Dees's Artisans</h2>
-  <p>The service providers who carry out jobs on Dees are Dees's own staff. They work on Dees's behalf, and Dees is responsible for the services they deliver as set out in these Terms and in applicable law.</p>
-  <p>Dees is starting with its own team of aluminum fabricators (alloy artisans). If Dees later works with independent service providers, it will make that clear on the platform.</p>
-  <p>Nothing in these Terms excludes any responsibility that Dees may have under applicable law.</p>
+  <h2>8. EAS's Artisans</h2>
+  <p>The service providers who carry out jobs on EAS are EAS's own staff. They work on EAS's behalf, and EAS is responsible for the services they deliver as set out in these Terms and in applicable law.</p>
+  <p>EAS is starting with its own team of aluminum fabricators (alloy artisans). If EAS later works with independent service providers, it will make that clear on the platform.</p>
+  <p>Nothing in these Terms excludes any responsibility that EAS may have under applicable law.</p>
 
   <h2>9. Safety and Property Protection</h2>
   <p>Clients and service providers must take reasonable precautions to protect people and property during service delivery.</p>
   <p>Service providers must use appropriate tools, equipment, and safety practices for their work. Clients should communicate relevant site hazards before work begins.</p>
   <p>Neither party should request or carry out work in a manner that creates an unreasonable risk of injury or property damage.</p>
-  <p>Any incident involving injury, theft, property damage, or serious misconduct should be reported to Dees promptly where relevant.</p>
+  <p>Any incident involving injury, theft, property damage, or serious misconduct should be reported to EAS promptly where relevant.</p>
 
   <h2>10. Cancellations and Job Changes</h2>
   <p>Clients and service providers should communicate cancellations, rescheduling requests, and changes to agreed job requirements as early as reasonably possible.</p>
-  <p>A client can cancel a request from the job page before it has been paid for. After payment, the client can request cancellation from the job page and Dees will review it and reply in the job chat. Dees may also cancel a job where necessary.</p>
+  <p>A client can cancel a request from the job page before it has been paid for. After payment, the client can request cancellation from the job page and EAS will review it and reply in the job chat. EAS may also cancel a job where necessary.</p>
   <p>Where a cancellation or change affects materials already purchased, work already completed, or other commitments, the parties should address those matters according to their existing agreement and applicable law.</p>
-  <p>Dees may establish additional cancellation and scheduling procedures as its services develop.</p>
+  <p>EAS may establish additional cancellation and scheduling procedures as its services develop.</p>
 
   <h2>11. Complaints and Dispute Resolution</h2>
   <p>If a disagreement arises between a client and a service provider, both parties are encouraged to communicate respectfully and attempt to resolve the issue directly.</p>
-  <p>Users may contact Dees through the in-app chat (Contact Dees), or through Feedback and Report a Bug, to report:</p>
+  <p>Users may contact EAS through the in-app chat (Contact EAS), or through Feedback and Report a Bug, to report:</p>
   <ul>
     <li>Poor service or alleged defective workmanship.</li>
     <li>Misrepresentation or suspected fraud.</li>
@@ -5004,83 +5004,83 @@ MORE_TEMPLATES_3 = {
     <li>Payment disputes.</li>
     <li>Safety concerns or property damage.</li>
   </ul>
-  <p>Dees may review available information, request supporting evidence, and communicate with the parties where appropriate. Depending on the circumstances, Dees may issue warnings, restrict accounts, suspend access, or remove users who violate platform rules.</p>
-  <p>Dees does not guarantee that every dispute can be resolved through its internal process. Users retain any rights available to them under applicable law.</p>
+  <p>EAS may review available information, request supporting evidence, and communicate with the parties where appropriate. Depending on the circumstances, EAS may issue warnings, restrict accounts, suspend access, or remove users who violate platform rules.</p>
+  <p>EAS does not guarantee that every dispute can be resolved through its internal process. Users retain any rights available to them under applicable law.</p>
 
   <h2>12. Prohibited Activities</h2>
   <p>Users must not:</p>
   <ul>
-    <li>Use Dees for fraudulent, unlawful, or deceptive activities.</li>
+    <li>Use EAS for fraudulent, unlawful, or deceptive activities.</li>
     <li>Submit false service requests.</li>
     <li>Provide fake identities, qualifications, or business details.</li>
     <li>Harass, threaten, discriminate against, or abuse other users.</li>
     <li>Manipulate reviews, ratings, likes, or feedback.</li>
-    <li>Pay, or ask for or accept payment, for an Dees job outside Dees.</li>
-    <li>Damage or attempt to compromise Dees's website, systems, or data.</li>
+    <li>Pay, or ask for or accept payment, for an EAS job outside EAS.</li>
+    <li>Damage or attempt to compromise EAS's website, systems, or data.</li>
     <li>Use the platform to distribute malicious software or conduct unauthorized access.</li>
     <li>Publish another person's confidential information without lawful authorization.</li>
     <li>Circumvent platform procedures for fraudulent purposes.</li>
   </ul>
-  <p>Dees may take appropriate action when these rules are violated.</p>
+  <p>EAS may take appropriate action when these rules are violated.</p>
 
   <h2>13. Reviews and Feedback</h2>
-  <p>Clients may be permitted to submit ratings, reviews, comments and likes about completed work shown on Dees. Reviews show the reviewer's first name and last initial.</p>
+  <p>Clients may be permitted to submit ratings, reviews, comments and likes about completed work shown on EAS. Reviews show the reviewer's first name and last initial.</p>
   <p>All reviews must be honest, relevant, and based on genuine experience. Users must not submit fabricated reviews, threaten others with false reviews, or manipulate ratings.</p>
-  <p>Dees reserves the right to moderate or remove content that violates platform rules or applicable law.</p>
+  <p>EAS reserves the right to moderate or remove content that violates platform rules or applicable law.</p>
 
   <h2>14. Privacy and Personal Information</h2>
-  <p>Dees collects and processes personal information necessary to operate the platform, manage accounts, facilitate service requests, provide support, and improve its services. This includes the details you give when you sign up and the requests, messages and photos you send.</p>
-  <p>Users agree to provide information lawfully and must not misuse personal information obtained through Dees.</p>
-  <p>Dees will handle personal information in accordance with its <a href="{{ url_for('privacy') }}">Privacy Policy</a> and applicable data protection laws. Please read the Privacy Policy to understand what is collected, where it is stored and who can see it.</p>
+  <p>EAS collects and processes personal information necessary to operate the platform, manage accounts, facilitate service requests, provide support, and improve its services. This includes the details you give when you sign up and the requests, messages and photos you send.</p>
+  <p>Users agree to provide information lawfully and must not misuse personal information obtained through EAS.</p>
+  <p>EAS will handle personal information in accordance with its <a href="{{ url_for('privacy') }}">Privacy Policy</a> and applicable data protection laws. Please read the Privacy Policy to understand what is collected, where it is stored and who can see it.</p>
 
   <h2>15. Platform Availability and Changes</h2>
-  <p>Dees aims to provide a useful and reliable service but does not guarantee uninterrupted access to its website or features.</p>
+  <p>EAS aims to provide a useful and reliable service but does not guarantee uninterrupted access to its website or features.</p>
   <p>Maintenance, technical issues, network failures, or other circumstances may temporarily affect availability.</p>
-  <p>Dees may introduce, modify, suspend, or discontinue platform features as its business develops, subject to applicable law and any relevant contractual obligations.</p>
+  <p>EAS may introduce, modify, suspend, or discontinue platform features as its business develops, subject to applicable law and any relevant contractual obligations.</p>
 
   <h2>16. Intellectual Property and Content</h2>
-  <p>The Dees name, logo, website design, original content, and other platform materials may be protected by intellectual property laws. Users may not copy, reproduce, modify, distribute, or commercially exploit protected Dees materials without authorization, except where permitted by law.</p>
-  <p>Users retain ownership of content they lawfully own and submit to Dees. By submitting content, users grant Dees permission to use, display, and process that content as reasonably necessary to operate, promote, and improve the platform, subject to applicable law and the Privacy Policy.</p>
-  <p>Photos and videos of completed work submitted by Dees's artisans are reviewed by Dees. Once approved, they may be shown publicly on Dees, including on the Our Work page and in Dees's promotion. Artisans confirm they have the right to share what they submit.</p>
+  <p>The EAS name, logo, website design, original content, and other platform materials may be protected by intellectual property laws. Users may not copy, reproduce, modify, distribute, or commercially exploit protected EAS materials without authorization, except where permitted by law.</p>
+  <p>Users retain ownership of content they lawfully own and submit to EAS. By submitting content, users grant EAS permission to use, display, and process that content as reasonably necessary to operate, promote, and improve the platform, subject to applicable law and the Privacy Policy.</p>
+  <p>Photos and videos of completed work submitted by EAS's artisans are reviewed by EAS. Once approved, they may be shown publicly on EAS, including on the Our Work page and in EAS's promotion. Artisans confirm they have the right to share what they submit.</p>
   <p>Users must not upload content that infringes another person's intellectual property rights.</p>
 
   <h2>17. Limitation of Liability</h2>
-  <p>To the extent permitted by applicable law, Dees is not responsible for losses arising solely from circumstances outside its reasonable control, including third-party misconduct or inaccurate information supplied by users.</p>
-  <p>Dees is responsible for the services its artisans deliver as set out in these Terms and in applicable law. Dees is not responsible for losses caused by a client's inaccurate information, a client's failure to give access or follow agreed steps, or measurements the client supplied.</p>
+  <p>To the extent permitted by applicable law, EAS is not responsible for losses arising solely from circumstances outside its reasonable control, including third-party misconduct or inaccurate information supplied by users.</p>
+  <p>EAS is responsible for the services its artisans deliver as set out in these Terms and in applicable law. EAS is not responsible for losses caused by a client's inaccurate information, a client's failure to give access or follow agreed steps, or measurements the client supplied.</p>
   <p>Nothing in these Terms excludes or limits liability where such exclusion or limitation is prohibited by law, including any non-excludable consumer rights.</p>
 
   <h2>18. Account Suspension and Termination</h2>
-  <p>Dees may restrict, suspend, or terminate a user's access where there are reasonable grounds to believe that the user:</p>
+  <p>EAS may restrict, suspend, or terminate a user's access where there are reasonable grounds to believe that the user:</p>
   <ul>
     <li>Has violated these Terms.</li>
     <li>Has engaged in fraud, harassment, or serious misconduct.</li>
     <li>Has compromised platform security.</li>
     <li>Has repeatedly provided misleading information.</li>
-    <li>Has used Dees in a manner that creates a serious safety or legal concern.</li>
+    <li>Has used EAS in a manner that creates a serious safety or legal concern.</li>
   </ul>
-  <p>Where appropriate and legally permissible, Dees may notify the affected user of the reason for the action.</p>
-  <p>Users may stop using Dees at any time and may request account closure by messaging Dees through the in-app chat. Any obligations or rights that reasonably need to continue after account closure will remain effective to the extent permitted by law.</p>
+  <p>Where appropriate and legally permissible, EAS may notify the affected user of the reason for the action.</p>
+  <p>Users may stop using EAS at any time and may request account closure by messaging EAS through the in-app chat. Any obligations or rights that reasonably need to continue after account closure will remain effective to the extent permitted by law.</p>
 
   <h2>19. Changes to These Terms</h2>
-  <p>Dees may update these Terms to reflect changes in its services, business operations, technology, or legal obligations.</p>
-  <p>Updated Terms will be published on this page with a revised effective date. Where required by law, Dees will provide notice of significant changes or obtain any necessary consent.</p>
-  <p>Continued use of Dees after updated Terms take effect constitutes acceptance only to the extent permitted by applicable law.</p>
+  <p>EAS may update these Terms to reflect changes in its services, business operations, technology, or legal obligations.</p>
+  <p>Updated Terms will be published on this page with a revised effective date. Where required by law, EAS will provide notice of significant changes or obtain any necessary consent.</p>
+  <p>Continued use of EAS after updated Terms take effect constitutes acceptance only to the extent permitted by applicable law.</p>
 
   <h2>20. Governing Law</h2>
   <p>These Terms are governed by the laws of the Federal Republic of Nigeria, subject to applicable conflict-of-law rules and mandatory legal protections.</p>
   <p>Any dispute will be handled through the courts or other dispute-resolution mechanisms with appropriate jurisdiction, subject to applicable law.</p>
 
   <h2>21. Contact and Support</h2>
-  <p>For questions, complaints, or concerns about these Terms, contact Dees through the in-app chat (Contact Dees) after logging in{% if contact.email %}, or by email{% endif %}.</p>
+  <p>For questions, complaints, or concerns about these Terms, contact EAS through the in-app chat (Contact EAS) after logging in{% if contact.email %}, or by email{% endif %}.</p>
   <p>
-    <b>Platform:</b> Dees<br>
+    <b>Platform:</b> EAS<br>
     <b>Website:</b> {{ request.host_url.rstrip('/') }}
     {% if contact.email %}<br><b>Support email:</b> <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}
     {% if contact.phone %}<br><b>Phone:</b> {{ contact.phone }}{% endif %}
     {% if contact.address %}<br><b>Business address:</b> {{ contact.address }}{% endif %}
   </p>
 
-  <p style="margin-top:28px;"><b>By creating an account or using Dees, you acknowledge that you have read and understood these Terms and agree to comply with them.</b></p>
+  <p style="margin-top:28px;"><b>By creating an account or using EAS, you acknowledge that you have read and understood these Terms and agree to comply with them.</b></p>
 </div>
 {% endblock %}
 ''',
@@ -5090,14 +5090,14 @@ MORE_TEMPLATES_3 = {
 <div class="legal">
   <h1>Privacy Policy</h1>
   <div class="legal-date">Last updated: October 2026</div>
-  <p>This policy explains what DEES collects, why, and the choices you have.</p>
+  <p>This policy explains what EAS collects, why, and the choices you have.</p>
 
   <h2>The details we collect</h2>
   <ul>
-    <li><b>When you sign up:</b> your name, your email address and a password. Your password is stored scrambled, so nobody at DEES can read it. If you sign in with Google, we receive your name and email from Google.</li>
-    <li><b>When you use DEES:</b> the service requests you send (title, description, category, and any photos or files), your chat messages and attachments, window measurements and photos you save, and the reviews and likes you post.</li>
+    <li><b>When you sign up:</b> your name, your email address and a password. Your password is stored scrambled, so nobody at EAS can read it. If you sign in with Google, we receive your name and email from Google.</li>
+    <li><b>When you use EAS:</b> the service requests you send (title, description, category, and any photos or files), your chat messages and attachments, window measurements and photos you save, and the reviews and likes you post.</li>
     <li><b>Optional:</b> a profile photo and short bio, and a device address if you turn on browser notifications.</li>
-    <li><b>Artisans:</b> a phone number and work category, added by DEES.</li>
+    <li><b>Artisans:</b> a phone number and work category, added by EAS.</li>
     <li><b>Payments:</b> if payments are switched on, the amounts and references of your wallet top-ups and jobs. We never see or store your card details. The payment provider handles those.</li>
     <li><b>Small files in your browser:</b> a login cookie, and your light or dark mode choice.</li>
   </ul>
@@ -5106,7 +5106,7 @@ MORE_TEMPLATES_3 = {
   <h2>Where your details go</h2>
   <ul>
     <li><b>Our database:</b> your account and job details are stored in {% if db_supabase %}a database hosted by <b>Supabase</b>{% else %}our secure server database{% endif %}.</li>
-    <li><b>Website hosting:</b> the DEES website runs on Render.</li>
+    <li><b>Website hosting:</b> the EAS website runs on Render.</li>
     <li><b>Photos and videos:</b> stored with Cloudinary (when switched on), otherwise on our server.</li>
     <li><b>Emails:</b> alerts and password-reset emails are sent through an email service (Gmail).</li>
     <li><b>Notifications:</b> if you turn them on, they travel through your browser's own push service (for example Google, Apple or Mozilla).</li>
@@ -5115,14 +5115,14 @@ MORE_TEMPLATES_3 = {
 
   <h2>Who can see it</h2>
   <ul>
-    <li>The DEES team can see accounts, requests and chats so we can run the service.</li>
+    <li>The EAS team can see accounts, requests and chats so we can run the service.</li>
     <li>The artisan assigned to your job can see that job, its photos and its chat. Other artisans cannot.</li>
-    <li>The public only sees work photos and reviews that DEES has approved. Reviews show only your first name and last initial.</li>
+    <li>The public only sees work photos and reviews that EAS has approved. Reviews show only your first name and last initial.</li>
     <li>We do not sell your personal information.</li>
   </ul>
 
   <h2>How long we keep it</h2>
-  <p>We keep your details while your account is open. To have your account and details deleted, message DEES from your account.</p>
+  <p>We keep your details while your account is open. To have your account and details deleted, message EAS from your account.</p>
 
   <h2>Cookies</h2>
   <p>We use a login cookie so you stay signed in and a small preference cookie for dark mode. We do not use advertising cookies.</p>
@@ -5133,7 +5133,7 @@ MORE_TEMPLATES_3 = {
   <h2>Your choices</h2>
   <ul>
     <li>You can edit your profile in Settings and turn off browser notifications in your browser.</li>
-    <li>To ask for a copy of your data or to have your account deleted, message DEES from your account.</li>
+    <li>To ask for a copy of your data or to have your account deleted, message EAS from your account.</li>
   </ul>
 
   <h2>Changes</h2>
@@ -5143,14 +5143,14 @@ MORE_TEMPLATES_3 = {
 ''',
 
 "consult_guide.html": '''{% extends "base.html" %}
-{% block title %}Guided Consultation | DEES{% endblock %}
+{% block title %}Guided Consultation | EAS{% endblock %}
 {% block content %}
 <div class="cg">
   <a class="cg-back" href="{{ url_for('services') }}#consultation">← Back to services</a>
   <div class="rq-chat" id="rq">
     <div class="rq-head">
       <div class="rq-avatar" aria-hidden="true">A</div>
-      <div><div class="rq-name">Dees Aluminium Consultation</div><div class="rq-status"><span class="rq-dot"></span>Guidance only · not an inspection or quotation</div></div>
+      <div><div class="rq-name">Engineered Aluminum Solutions Consultation</div><div class="rq-status"><span class="rq-dot"></span>Guidance only · not an inspection or quotation</div></div>
     </div>
     <div class="cg-note"><b>Your safety comes first.</b> This guidance is general. Some projects need professional measurements or an on-site assessment.</div>
     <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Guided consultation"></div>
@@ -5424,11 +5424,11 @@ MORE_TEMPLATES_3 = {
   }
   function review() {
     var sm = buildSummary(), n = files.files.length;
-    var html = 'Before anything is sent, this is exactly what will be shared with Dees Aluminium:' +
+    var html = 'Before anything is sent, this is exactly what will be shared with Engineered Aluminum Solutions:' +
       '<div class="cg-share"><b>Your account:</b> ' + esc(UNAME) + ' (' + esc(UMAIL) + ')<br><b>Photos:</b> ' + (n ? n + ' attached' : 'none') + '</div>' +
       sm.html +
       '<div class="cg-prob"><b>Tell us your problem in your own words</b><textarea class="cg-problem" rows="4" maxlength="1500" placeholder="For example: my window will not close well, water comes in when it rains, I want a new door for my shop…">' + esc(st.problem || '') + '</textarea></div>' +
-      '<p class="cg-consent-note">When you tap <b>Send request</b>, this summary and your account name and email go to Dees Aluminium so they can follow up. Nothing is confirmed until Dees Aluminium confirms it.</p>';
+      '<p class="cg-consent-note">When you tap <b>Send request</b>, this summary and your account name and email go to Engineered Aluminum Solutions so they can follow up. Nothing is confirmed until Engineered Aluminum Solutions confirms it.</p>';
     say(html, function() { setQuick([{ label: 'Send request', primary: true, fn: sendNow }, { label: 'Back to summary', fn: showSummary }]); }, 'wide');
   }
   function sendNow() {
@@ -5469,7 +5469,7 @@ MORE_TEMPLATES_3 = {
     say('Welcome back. Your answers were kept. Here is your summary.', showSummary);
   } else {
     sayAll([
-      { html: 'Welcome to the Dees Aluminium guided consultation. We will ask a few short questions, then give you practical guidance and what still needs checking. Nothing here is a quotation, an inspection or a confirmed measurement.' },
+      { html: 'Welcome to the Engineered Aluminum Solutions guided consultation. We will ask a few short questions, then give you practical guidance and what still needs checking. Nothing here is a quotation, an inspection or a confirmed measurement.' },
       { html: '<b>Your safety comes first.</b> Our guidance helps you understand your options and make informed decisions. Some projects require professional measurements, an on-site assessment, or specialist installation. Do not attempt work that could put you or others at risk.', cls: 'cg-safe' }
     ], showCats);
   }
@@ -5479,7 +5479,7 @@ MORE_TEMPLATES_3 = {
 ''',
 
 "services.html": '''{% extends "base.html" %}
-{% block title %}Explore Services | DEES{% endblock %}
+{% block title %}Explore Services | EAS{% endblock %}
 {% block content %}
 {% macro quote_link(pid, label, cls) -%}
 {% if user and user.role == 'customer' %}<a class="{{ cls }}" href="{{ url_for('quote_request', product_id=pid) }}">{{ label }}</a>{% elif not user %}<a class="{{ cls }}" href="#" onclick="document.getElementById('authModal').classList.add('open');return false;">{{ label }}</a>{% endif %}
@@ -5489,7 +5489,7 @@ MORE_TEMPLATES_3 = {
 {%- endmacro %}
 <div class="svcp-head">
   <span class="lp-eyebrow">Explore services</span>
-  <h1 class="lp-title">Aluminium doors, windows, partitions and more</h1>
+  <h1 class="lp-title">Aluminum doors, windows, partitions and more</h1>
   <p class="lp-lead">Browse what we make and fix, see what each is suited to, and ask for advice if you are not sure what fits your building. Tap a photo to see it full size.</p>
 </div>
 
@@ -5579,7 +5579,7 @@ MORE_TEMPLATES_3 = {
 <section class="cons" id="consultation" aria-labelledby="consTitle">
   <div class="cons-intro">
     <span class="lp-eyebrow">Consultation</span>
-    <h2 id="consTitle">Professional Aluminium Consultation</h2>
+    <h2 id="consTitle">Professional Aluminum Consultation</h2>
     <p>Not sure which door, window or partition suits your building? Answer a few guided questions about your project and get practical guidance on your options, what still needs to be checked, and the safe next step.</p>
     <p class="cons-prep-title">Helpful to have ready</p>
     <ul class="cons-prep">
@@ -5591,7 +5591,7 @@ MORE_TEMPLATES_3 = {
   </div>
   <div class="cons-safety" role="note">
     <b>Your safety comes first.</b> Our guidance helps you understand your options and make informed decisions. Some projects require professional measurements, an on-site assessment, or specialist installation. Do not attempt work that could put you or others at risk.
-    <span>Never climb, lean out of a window, or remove glass or frames just to take a measurement. Heavy glass and sharp aluminium edges can cause serious injury.</span>
+    <span>Never climb, lean out of a window, or remove glass or frames just to take a measurement. Heavy glass and sharp aluminum edges can cause serious injury.</span>
   </div>
 
   <div class="cons-start">
@@ -5609,7 +5609,7 @@ MORE_TEMPLATES_3 = {
 ''',
 
 "quote_request.html": '''{% extends "base.html" %}
-{% block title %}Request {{ p.name }} | DEES{% endblock %}
+{% block title %}Request {{ p.name }} | EAS{% endblock %}
 {% block content %}
 <a class="qr-back" href="{{ url_for('catalog') }}">← Back to the catalogue</a>
 <div class="qr-product">
@@ -5620,7 +5620,7 @@ MORE_TEMPLATES_3 = {
     {% if p.price > 0 %}<div class="pprice"><small>From</small> ₦{{ "{:,}".format(p.price) }} <span>standard price</span></div>{% else %}<div class="pprice pquote">Price on request</div>{% endif %}
   </div>
 </div>
-<p class="price-note">This is a standard starting price, not your final price. Send your details below and Dees will reply in your chat with the final price, transport and any other costs. Nothing is charged now.</p>
+<p class="price-note">This is a standard starting price, not your final price. Send your details below and EAS will reply in your chat with the final price, transport and any other costs. Nothing is charged now.</p>
 
 <form class="qr-form" method="POST" action="{{ url_for('quote_request', product_id=p.id) }}" enctype="multipart/form-data">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -5637,12 +5637,12 @@ MORE_TEMPLATES_3 = {
   </div>
   <input type="text" name="colour_other" maxlength="60" value="{{ f.colour_other or '' }}" placeholder="Only if you chose Another colour">
 
-  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Thickness</b> <small>Thicker frames use more aluminium and affect the price. Not sure? Let Dees advise.</small></div>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Thickness</b> <small>Thicker frames use more aluminum and affect the price. Not sure? Let EAS advise.</small></div>
   <div class="opt-grid two">
     {% for v, label in thickness_options %}<label class="opt"><input class="opt-input" type="radio" name="thickness" value="{{ v }}" {{ 'checked' if f.thickness == v }} required><span class="opt-box"><span>{{ label }}</span></span></label>{% endfor %}
   </div>
 
-  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Size (width and height)</b> <small>Measure from the floor only. Never climb or lean out to measure. Dees will confirm exact sizes before anything is made.</small></div>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Size (width and height)</b> <small>Measure from the floor only. Never climb or lean out to measure. EAS will confirm exact sizes before anything is made.</small></div>
   <div class="qr-size">
     <label>Width<input type="number" name="width" inputmode="decimal" step="any" min="0" value="{{ f.width or '' }}" required></label>
     <label>Height<input type="number" name="height" inputmode="decimal" step="any" min="0" value="{{ f.height or '' }}" required></label>
@@ -5664,13 +5664,13 @@ MORE_TEMPLATES_3 = {
   </div>
   {% endif %}
 
-  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Glass colour</b> <small>Type or choose the glass colour you prefer. Dees will confirm what is available.</small></div>
+  {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Glass colour</b> <small>Type or choose the glass colour you prefer. EAS will confirm what is available.</small></div>
   <input type="text" name="glass" list="glassList" maxlength="80" value="{{ f.glass or '' }}" placeholder="e.g. Clear, Frosted, Tinted, Bronze" required>
   <datalist id="glassList">{% for g in glass_suggestions %}<option value="{{ g }}">{% endfor %}</datalist>
 
   {% set st.n = st.n + 1 %}<div class="qr-step"><b>{{ st.n }}. Where will it go?</b></div>
   <input type="text" name="location" maxlength="120" value="{{ f.location or '' }}" placeholder="Area or town for delivery and fitting" required>
-  <textarea name="notes" rows="3" maxlength="1000" placeholder="Anything else Dees should know (optional)">{{ f.notes or '' }}</textarea>
+  <textarea name="notes" rows="3" maxlength="1000" placeholder="Anything else EAS should know (optional)">{{ f.notes or '' }}</textarea>
   <label class="qr-file">Photos of the opening (optional, up to 6)<input type="file" name="attachments" accept="image/*,.pdf" multiple></label>
 
   <div class="qr-summary" id="qrSummary" aria-live="polite">
@@ -5683,11 +5683,11 @@ MORE_TEMPLATES_3 = {
       {% if p.category != 'Doors' %}<li>Burglary protection: <span data-s="burglary">not chosen yet</span></li>{% endif %}
       <li>Glass colour: <span data-s="glass">not entered yet</span></li>
     </ul>
-    <p>{% if p.price > 0 %}Standard starting price: ₦{{ "{:,}".format(p.price) }} per unit. {% endif %}Your final price is confirmed by Dees in your chat before anything is made. Nothing is charged now.</p>
+    <p>{% if p.price > 0 %}Standard starting price: ₦{{ "{:,}".format(p.price) }} per unit. {% endif %}Your final price is confirmed by EAS in your chat before anything is made. Nothing is charged now.</p>
   </div>
 
-  <button class="btn btn-purple qr-submit" type="submit" id="qrSubmit">Send request to Dees</button>
-  <p class="qr-fine">You will get your final price, transport and any other costs from Dees in your chat. Your sizes are your own measurements until Dees confirms them.</p>
+  <button class="btn btn-purple qr-submit" type="submit" id="qrSubmit">Send request to EAS</button>
+  <p class="qr-fine">You will get your final price, transport and any other costs from EAS in your chat. Your sizes are your own measurements until EAS confirms them.</p>
 </form>
 <script>
 (function() {
@@ -5721,7 +5721,7 @@ MORE_TEMPLATES_3 = {
     <span class="settings-icon">🙂</span>
     <div>
       <div class="settings-card-title">Profile</div>
-      <div class="settings-card-sub">How others see you across Dees</div>
+      <div class="settings-card-sub">How others see you across EAS</div>
     </div>
   </div>
   <form method="POST" action="{{ url_for('settings') }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -5745,7 +5745,7 @@ MORE_TEMPLATES_3 = {
     <span class="settings-icon">🎨</span>
     <div>
       <div class="settings-card-title">Theme</div>
-      <div class="settings-card-sub">Choose how Dees looks on this device</div>
+      <div class="settings-card-sub">Choose how EAS looks on this device</div>
     </div>
   </div>
   <form method="POST" action="{{ url_for('settings') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -5785,7 +5785,7 @@ MORE_TEMPLATES_3 = {
     <span class="settings-icon">🛡️</span>
     <div>
       <div class="settings-card-title">Verify it's you</div>
-      <div class="settings-card-sub">Answer two questions and choose a secret word, so Dees can confirm it is really you if you ever forget your password</div>
+      <div class="settings-card-sub">Answer two questions and choose a secret word, so EAS can confirm it is really you if you ever forget your password</div>
     </div>
   </div>
   {% if verify %}<p style="font-size:13px;margin:0 0 10px;color:#15803d;font-weight:600;">✅ Set up. Questions you chose: {{ verify.q1 }} · {{ verify.q2 }}</p>{% endif %}
@@ -5799,7 +5799,7 @@ MORE_TEMPLATES_3 = {
     <input type="password" name="current_password" placeholder="Current password" required>
     <button class="btn btn-purple" type="submit">{{ 'Replace my answers' if verify else 'Save my answers' }}</button>
   </form>
-  <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0;">Your answers are stored scrambled. Nobody, including Dees, can read them. Dees only sees whether they matched.</p>
+  <p style="font-size:12px;color:var(--text-muted);margin:10px 0 0;">Your answers are stored scrambled. Nobody, including EAS, can read them. EAS only sees whether they matched.</p>
   {% if verify %}
   <form method="POST" action="{{ url_for('settings_verify') }}" class="auth-form" style="max-width:380px;margin-top:10px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="remove">
@@ -5867,22 +5867,22 @@ MORE_TEMPLATES_3 = {
 <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Hi, I'm AndyBot! Here's a quick tour of the app.</p>
 
 <div class="guide-list">
-  <div class="guide-item"><b>🏠 Home</b> — Learn what Dees does, and get started requesting a service.</div>
-  <div class="guide-item"><b>🎬 Reels</b> — Free how-to video clips from Dees and our artisans. Swipe through and learn quick fixes.</div>
+  <div class="guide-item"><b>🏠 Home</b> — Learn what EAS does, and get started requesting a service.</div>
+  <div class="guide-item"><b>🎬 Reels</b> — Free how-to video clips from EAS and our artisans. Swipe through and learn quick fixes.</div>
   <div class="guide-item"><b>🛒 Catalogue</b> — Browse standard products like windows and doors, with prices and sizes, ready to order.</div>
   <div class="guide-item"><b>⭐ Tipped Videos</b> — Deeper paid tutorials from artisans (launching soon).</div>
   <div class="guide-item"><b>🤍 Like</b> — Tap the heart on a Reel to show you enjoyed it.</div>
   <div class="guide-item"><b>💬 Comment</b> — Tap the comment icon on a Reel to leave a note or question.</div>
   <div class="guide-item"><b>↗️ Share</b> — Send a Reel to a friend or copy its link.</div>
   <div class="guide-item"><b>💚 Add to Collection</b> — Save a Reel to watch again later, found under "My Collection."</div>
-  <div class="guide-item"><b>💬 Live Chat</b> — Once you request a service or tap "Contact Dees," you can chat directly, with photos and files.</div>
-  <div class="guide-item"><b>🔔 Notifications</b> — Find these under "My Account" — see when Dees or your artisan has replied.</div>
-  <div class="guide-item"><b>💬 Help icon</b> — Tap it anytime (top of the screen) to reach Dees directly.</div>
+  <div class="guide-item"><b>💬 Live Chat</b> — Once you request a service or tap "Contact EAS," you can chat directly, with photos and files.</div>
+  <div class="guide-item"><b>🔔 Notifications</b> — Find these under "My Account" — see when EAS or your artisan has replied.</div>
+  <div class="guide-item"><b>💬 Help icon</b> — Tap it anytime (top of the screen) to reach EAS directly.</div>
   <div class="guide-item"><b>My section</b> — Your Notifications, Jobs, Collection, Wallet, Cart, and Settings all live here.</div>
 </div>
 
 <form method="POST" action="{{ url_for('dismiss_guide') }}" style="margin-top:20px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button class="btn btn-purple" type="submit">Got it — take me to Dees</button>
+  <button class="btn btn-purple" type="submit">Got it — take me to EAS</button>
 </form>
 
 {% endblock %}
@@ -5892,7 +5892,7 @@ MORE_TEMPLATES_3 = {
 {% block content %}
 
 <div class="section-title">🎬 Reels</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Quick, free how-to clips from Dees and our artisans.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Quick, free how-to clips from EAS and our artisans.</p>
 
 <div class="reels-feed">
   {% for v in videos %}
@@ -6011,7 +6011,7 @@ function shareReel(title, url) {
 {% block content %}
 
 <div class="section-title">🔔 Notifications</div>
-<p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">Messages from Dees or your artisan that need your attention.</p>
+<p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">Messages from EAS or your artisan that need your attention.</p>
 {% if user.role == 'customer' %}<a href="{{ url_for('my_jobs') }}" style="display:inline-block;font-size:13px;font-weight:600;color:var(--accent);margin-bottom:14px;">See all my requests and their status →</a>{% endif %}
 
 {% for c in conversations %}
@@ -6489,7 +6489,7 @@ function checkActual() {
 "pro.html": '''{% extends "base.html" %}
 {% block content %}
 
-<div class="section-title">⭐ Dees Pro</div>
+<div class="section-title">⭐ EAS Pro</div>
 <div class="info-card">
   <p>Pro members can purchase tipped videos from our artisans — deeper, paid how-to guidance for jobs you might want to tackle yourself.</p>
 </div>
@@ -6507,13 +6507,13 @@ function checkActual() {
 
 "feed.html": '''{% extends "base.html" %}
 {% block content %}
-<div class="section-title">📰 Aluminium Facts</div>
-<p class="works-intro">Facts, tips and news about aluminium windows, doors and partitions. Ask us about any product in the comments.</p>
+<div class="section-title">📰 Aluminum Facts</div>
+<p class="works-intro">Facts, tips and news about aluminum windows, doors and partitions. Ask us about any product in the comments.</p>
 
 {% if is_owner_view %}
   <div class="post-composer">
     <form method="POST" action="{{ url_for('feed_post') }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <textarea name="body" rows="3" maxlength="1500" placeholder="Today's aluminium fact…" required></textarea>
+      <textarea name="body" rows="3" maxlength="1500" placeholder="Today's aluminum fact…" required></textarea>
       <input type="file" name="image" accept=".jpg,.jpeg,.png,.webp">
       <label style="font-size:13px;display:flex;gap:8px;align-items:center;margin:6px 0;"><input type="checkbox" name="clean_bg" value="1"> Clean background (white) on the photo</label>
       <button class="btn btn-purple" type="submit">Post to feed</button>
@@ -6524,20 +6524,20 @@ function checkActual() {
 {% for p in posts %}
   <article class="feed-post" id="fact-{{ p.id }}">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-      <b>Dees</b><span style="color:var(--text-muted);font-size:12px;">{{ p.created_at[:10] }}</span>
+      <b>EAS</b><span style="color:var(--text-muted);font-size:12px;">{{ p.created_at[:10] }}</span>
       {% if is_owner_view %}
       <form method="POST" action="{{ url_for('feed_delete', post_id=p.id) }}" onsubmit="return confirm('Delete this post and its comments?');" style="margin-left:auto;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline" type="submit" style="padding:4px 10px;font-size:12px;">Delete</button></form>
       {% endif %}
     </div>
     <div class="feed-post-caption" style="white-space:pre-wrap;font-size:15px;line-height:1.6;">{{ p.body }}</div>
-    {% if p.image %}<img src="{{ p.image|photo_url('feed') }}" alt="Aluminium fact" loading="lazy" style="width:100%;border-radius:12px;margin-top:10px;">{% endif %}
+    {% if p.image %}<img src="{{ p.image|photo_url('feed') }}" alt="Aluminum fact" loading="lazy" style="width:100%;border-radius:12px;margin-top:10px;">{% endif %}
 
     <div style="margin-top:10px;"><button type="button" class="like-btn {{ 'liked' if p.liked }}" data-url="{{ url_for('feed_like', post_id=p.id) }}" aria-label="Like this fact"><span class="like-icon">{{ '♥' if p.liked else '♡' }}</span> <span class="like-count">{{ p.like_count }}</span></button></div>
     <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
       <div style="font-size:13px;font-weight:600;margin-bottom:6px;">💬 {{ p.comments|length }} comment{{ '' if p.comments|length == 1 else 's' }}</div>
       {% for c in p.comments %}
         <div style="margin:8px 0;font-size:14px;line-height:1.5;">
-          <b>{{ c.name }}</b>{% if c.role == 'owner' %} <span style="background:#16A34A;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;">Dees</span>{% endif %}
+          <b>{{ c.name }}</b>{% if c.role == 'owner' %} <span style="background:#16A34A;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;">EAS</span>{% endif %}
           <span style="color:var(--text-muted);font-size:12px;"> · {{ c.created_at[:16] }}</span>
           {% if is_owner_view or (user and user.id == c.user_id) %}
           <form method="POST" action="{{ url_for('feed_comment_delete', comment_id=c.id) }}" style="display:inline;" onsubmit="return confirm('Delete this comment?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" style="background:none;border:0;color:var(--text-muted);cursor:pointer;font-size:12px;">delete</button></form>
@@ -6667,12 +6667,12 @@ function checkActual() {
 
 <div class="section-title">Help</div>
 <div class="info-card">
-  <p>Log in to chat directly with Dees about anything you need help with.</p>
+  <p>Log in to chat directly with EAS about anything you need help with.</p>
 </div>
 {% endblock %}
 ''',
 
-"maintenance.html": '''<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>DEES — Back soon</title>
+"maintenance.html": '''<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>EAS — Back soon</title>
 <style>body{margin:0;background:#0A1020;color:#fff;font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;}.box{max-width:360px;}.logo{font-size:40px;margin-bottom:10px;}h1{font-size:22px;margin:10px 0;}p{color:#9ca3af;font-size:14px;line-height:1.6;}</style>
 </head><body><div class="box"><div class="logo">🔺</div><h1>{{ BRAND_NAME }} is taking a short break</h1><p>We are doing some maintenance right now. Please check back shortly.</p><p style="margin-top:28px"><a href="/staff-login" style="color:#4b5563;font-size:12px">Staff login</a></p></div></body></html>
 ''',
@@ -7114,7 +7114,7 @@ body.dark-mode .cat-filter { background: #111A2E; }
 body.push-gate-open { overflow: hidden; }
 
 
-/* ===== Chat page: deep black, Dees logo, deep-green client messages, black received messages with a white outline ===== */
+/* ===== Chat page: deep black, EAS logo, deep-green client messages, black received messages with a white outline ===== */
 .conv { --bg: #000000; --card-bg: #0A0A0A; --border: rgba(255,255,255,.16); --navy: #FFFFFF; --text-muted: #A3A3AA; background: #000; color: #fff; color-scheme: dark; border-color: rgba(255,255,255,.14); }
 .conv .chat-box { background: #000; }
 .conv .chat-messages { background-color: #000; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzODAgMTAwIj48ZyBvcGFjaXR5PSIuMiI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDYgMTApIHNjYWxlKDIuNykiPjxwYXRoIGQ9Ik0xMSAwIEwyMiAxOSBMMCAxOSBaIiBmaWxsPSIjMjJDNTVFIi8+PHJlY3QgeD0iLTYiIHk9IjciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iIzdGRERBNiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIiLz48L2c+PHRleHQgeD0iMTIyIiB5PSI2NiIgZm9udC1mYW1pbHk9IlBvcHBpbnMsIEludGVyLCBIZWx2ZXRpY2EsIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmb250LXNpemU9IjYyIiBmaWxsPSIjRkZGRkZGIj5BTkRZPHRzcGFuIGZpbGw9IiMyMkM1NUUiPi48L3RzcGFuPjwvdGV4dD48L2c+PC9zdmc+"); background-repeat: no-repeat; background-position: center 42%; background-size: min(78%, 320px) auto; background-attachment: scroll; }
@@ -7878,7 +7878,7 @@ body.dark-mode .svcp-art { background: rgba(7,12,26,.55); }
   .svcp-sec { scroll-margin-top: 70px; }
 }
 
-/* ===== Request a Service: chat with Dees ===== */
+/* ===== Request a Service: chat with EAS ===== */
 .rq-chat { display: flex; flex-direction: column; max-width: 680px; margin: 0 auto; height: min(640px, calc(100dvh - 150px)); min-height: 440px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
 .rq-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--card-bg); }
 .rq-avatar, .rq-av { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #04140A; display: flex; align-items: center; justify-content: center; font-family: 'Poppins', sans-serif; font-weight: 700; flex-shrink: 0; }
@@ -8260,7 +8260,7 @@ def category_graphic(category):
 class _FakeFileStorage:
     """Minimal stand-in for werkzeug's FileStorage, so a base64 photo captured
     in the browser (no real file input) can reuse the same upload pipeline
-    (Cloudinary-first, local-disk fallback) as every other upload in DEES."""
+    (Cloudinary-first, local-disk fallback) as every other upload in EAS."""
     def __init__(self, data_bytes, filename, mimetype):
         self.filename = filename
         self.mimetype = mimetype
@@ -8528,7 +8528,7 @@ def _message_flood(user_id, limit=20, window=60):
 
 
 _COMMON_PASSWORDS = {"123456", "1234567", "12345678", "123456789", "1234567890", "password", "password1", "qwerty", "qwerty123", "111111",
-                     "000000", "abc123", "iloveyou", "admin123", "welcome1", "andy123", "andyalloy", "aluminium", "aluminum"}
+                     "000000", "abc123", "iloveyou", "admin123", "welcome1", "andy123", "andyalloy", "aluminum", "aluminum"}
 
 
 VERIFY_QUESTIONS = [
@@ -8661,7 +8661,7 @@ def signup_customer():
         flash("An account with that email already exists. Log in instead, or use \"Forgot your password?\".", "login_error")
         return redirect(url_for("home") + "#login")
     uid = cur.lastrowid
-    conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"DEES{uid:04d}", uid))
+    conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"EAS{uid:04d}", uid))
     conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Welcome bonus', 500)", (uid,))
     conn.commit()
     conn.close()
@@ -8702,7 +8702,7 @@ def login():
     if user["role"] == "artisan":
         tech = get_artisan_profile(user["id"])
         if tech and not tech["active"]:
-            return _login_fail("Your artisan access has been deactivated. Contact Dees for help.", email, staff)
+            return _login_fail("Your artisan access has been deactivated. Contact EAS for help.", email, staff)
     session.pop("login_email", None)
     session["user_id"] = user["id"]
     session.permanent = (user["role"] == "customer")   # clients stay signed in for 30 days; staff and owner do not
@@ -8768,7 +8768,7 @@ def google_callback():
         (name, email, email_key(email), generate_password_hash(random_password), ""),
     )
     uid = cur.lastrowid
-    conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"DEES{uid:04d}", uid))
+    conn.execute("UPDATE users SET referral_code = ? WHERE id = ?", (f"EAS{uid:04d}", uid))
     conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Welcome bonus', 500)", (uid,))
     conn.commit()
     conn.close()
@@ -8832,7 +8832,7 @@ def forgot_password():
             conn.execute("UPDATE users SET reset_check = ? WHERE id = ?", (check, user["id"]))
             conn.commit()
             if email_configured():
-                send_email_async(user["email"], "Reset your DEES password",
+                send_email_async(user["email"], "Reset your EAS password",
                                  f"Hi {user['name']},\n\nUse this link within 1 hour to choose a new password:\n{reset_link}\n\n"
                                  "If you didn't ask for this, you can ignore this email.\n")
             send_push_to_users([r["id"] for r in conn.execute("SELECT id FROM users WHERE role='owner'").fetchall()],
@@ -8845,7 +8845,7 @@ def forgot_password():
             session["fp_user"] = {"id": user["id"], "t": time.time()}
             return redirect(url_for("verify_identity"))
         else:
-            flash("Dees has been told about your request. You haven't set up \"Verify it's you\" yet, so Dees will check with you another way before sending a reset link.", "success")
+            flash("EAS has been told about your request. You haven't set up \"Verify it's you\" yet, so EAS will check with you another way before sending a reset link.", "success")
         return redirect(url_for("forgot_password"))
     return render_template("forgot_password.html", user=None, active_page="forgot_password", auto_open_auth=False)
 
@@ -8872,7 +8872,7 @@ def verify_identity():
         if _verify_locked(row):
             conn.close()
             session.pop("fp_user", None)
-            flash("Too many wrong answers. Dees has been told and will check with you another way.", "error")
+            flash("Too many wrong answers. EAS has been told and will check with you another way.", "error")
             return redirect(url_for("forgot_password"))
         ok = (check_password_hash(row["a1"], _norm_answer(request.form.get("a1", "")))
               & check_password_hash(row["a2"], _norm_answer(request.form.get("a2", "")))
@@ -8881,7 +8881,7 @@ def verify_identity():
             conn.execute("UPDATE identity_checks SET failed = 0, locked_until = '' WHERE user_id = ?", (fp["id"],))
             conn.execute("UPDATE users SET reset_check = 'matched' WHERE id = ?", (fp["id"],))
             conn.commit(); conn.close(); session.pop("fp_user", None)
-            flash("Thank you. Your answers matched. Dees has been told and will send you a reset link.", "success")
+            flash("Thank you. Your answers matched. EAS has been told and will send you a reset link.", "success")
             return redirect(url_for("forgot_password"))
         fails = (row["failed"] or 0) + 1
         locked = (__import__("datetime").datetime.utcnow() + __import__("datetime").timedelta(hours=1)).isoformat() if fails >= VERIFY_MAX_FAILS else ""
@@ -9156,12 +9156,12 @@ def _open_support_thread(category, title, description):
 
 @app.route("/contact-support")
 def contact_support():
-    return _open_support_thread("General Support", "General Support", "Support conversation with Dees.")
+    return _open_support_thread("General Support", "General Support", "Support conversation with EAS.")
 
 
 @app.route("/support/feedback")
 def support_feedback():
-    return _open_support_thread("Feedback", "Feedback", "Share your feedback with the Dees team.")
+    return _open_support_thread("Feedback", "Feedback", "Share your feedback with the EAS team.")
 
 
 @app.route("/support/bug")
@@ -9258,7 +9258,7 @@ def job_thread(job_id):
         head_title, head_sub = cname or "Customer", f"{job['title']} · {status_label}"
     elif is_customer(user):
         head_title = job["title"]
-        head_sub = "Chat with Dees Aluminium" + (f" · Artisan: {artisan_name}" if artisan_name else "") + f" · {status_label}"
+        head_sub = "Chat with Engineered Aluminum Solutions" + (f" · Artisan: {artisan_name}" if artisan_name else "") + f" · {status_label}"
     else:
         head_title, head_sub = job["title"], f"Client: {cname} · {status_label}"
     back_url = url_for("admin_chats") if is_owner(user) else url_for("notifications_page")
@@ -9280,7 +9280,7 @@ def _post_system_message(conn, job_id, text):
         "VALUES (?, 0, 'system', ?, 1, 1, 1)", (job_id, text))
 
 
-ROLE_LABELS = {"customer": "Client", "owner": "Owner", "artisan": "Artisan", "system": "Dees"}
+ROLE_LABELS = {"customer": "Client", "owner": "Owner", "artisan": "Artisan", "system": "EAS"}
 
 
 def role_label(role):
@@ -9526,7 +9526,7 @@ def pay_for_job(job_id):
     job = conn.execute("SELECT * FROM jobs WHERE id=? AND customer_id=?", (job_id, user["id"])).fetchone()
     if not paystack_configured():
         conn.close()
-        flash("In-app payment isn't switched on yet. Dees will share payment details in this chat.", "error")
+        flash("In-app payment isn't switched on yet. EAS will share payment details in this chat.", "error")
         return redirect(url_for("job_thread", job_id=job_id))
     if not job or job["status"] != "assigned" or not job["amount"]:
         conn.close()
@@ -9589,8 +9589,8 @@ def _release_escrow(conn, job):
 def _refund_escrow(conn, job):
     took = conn.execute("UPDATE jobs SET escrow_held=0 WHERE id=? AND escrow_held=1", (job["id"],))
     if took.rowcount == 1 and job.get("amount") and job.get("paid_via") == "transfer":
-        # Paid by bank transfer: the money never entered the wallet, so Dees sends it back by transfer.
-        _post_system_message(conn, job["id"], f"Cancelled. Dees will refund ₦{job['amount']:,} to the client by bank transfer.")
+        # Paid by bank transfer: the money never entered the wallet, so EAS sends it back by transfer.
+        _post_system_message(conn, job["id"], f"Cancelled. EAS will refund ₦{job['amount']:,} to the client by bank transfer.")
     elif took.rowcount == 1 and job.get("amount"):
         conn.execute("UPDATE users SET wallet = wallet + ? WHERE id=?", (job["amount"], job["customer_id"]))
         conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, ?, ?)",
@@ -9629,21 +9629,21 @@ def cancel_job(job_id):
     job = conn.execute("SELECT * FROM jobs WHERE id=? AND customer_id=?", (job_id, user["id"])).fetchone()
     if not job or job["status"] not in ("submitted", "assigned", "in_progress") or (job["category"] or "") in ("General Support", "Feedback", "Bug Report"):
         conn.close()
-        flash("This request can't be cancelled here. Message Dees in the chat and we will help.", "error")
+        flash("This request can't be cancelled here. Message EAS in the chat and we will help.", "error")
         return redirect(url_for("job_thread", job_id=job_id))
     suffix = f" Reason: {reason}" if reason else ""
     if job["status"] == "in_progress" or job["transfer_claimed"]:
-        # Money may already be paid, so Dees reviews it (and refunds) instead of it vanishing automatically.
+        # Money may already be paid, so EAS reviews it (and refunds) instead of it vanishing automatically.
         if job["cancel_requested"]:
             conn.close()
-            flash("Your cancellation request is already with Dees.", "success")
+            flash("Your cancellation request is already with EAS.", "success")
             return redirect(url_for("job_thread", job_id=job_id))
         conn.execute("UPDATE jobs SET cancel_requested=1, cancel_reason=? WHERE id=?", (reason, job_id))
-        _post_system_message(conn, job_id, "The client asked to cancel this job. Dees will review it and reply here." + suffix)
+        _post_system_message(conn, job_id, "The client asked to cancel this job. EAS will review it and reply here." + suffix)
         conn.commit()
         conn.close()
         _alert_job_event(job, "Cancellation requested", f"{user['name']} wants to cancel “{job['title']}”.{suffix}")
-        flash("Cancellation requested. Dees will review it and reply in this chat.", "success")
+        flash("Cancellation requested. EAS will review it and reply in this chat.", "success")
         return redirect(url_for("job_thread", job_id=job_id))
     done = conn.execute("UPDATE jobs SET status='cancelled', cancel_reason=? WHERE id=? AND status IN ('submitted', 'assigned')", (reason, job_id))
     if done.rowcount == 1:
@@ -9658,7 +9658,7 @@ def cancel_job(job_id):
 
 @app.route("/job/<int:job_id>/transfer-paid", methods=["POST"])
 def claim_transfer(job_id):
-    """Client taps 'I have paid' after sending a bank transfer. Dees confirms once the money is in the account."""
+    """Client taps 'I have paid' after sending a bank transfer. EAS confirms once the money is in the account."""
     user = require_login()
     if not user or not is_customer(user):
         return redirect(url_for("home"))
@@ -9670,12 +9670,12 @@ def claim_transfer(job_id):
         return redirect(url_for("job_thread", job_id=job_id))
     marked = conn.execute("UPDATE jobs SET transfer_claimed=1 WHERE id=? AND status='assigned' AND transfer_claimed=0", (job_id,))
     if marked.rowcount == 1:
-        _post_system_message(conn, job_id, f"The client says they sent ₦{job['amount']:,} by bank transfer. Dees will confirm once it arrives.")
+        _post_system_message(conn, job_id, f"The client says they sent ₦{job['amount']:,} by bank transfer. EAS will confirm once it arrives.")
     conn.commit()
     conn.close()
     if marked.rowcount == 1:
         _alert_job_event(job, "Transfer to confirm", f"{user['name']} says they paid ₦{job['amount']:,} for “{job['title']}”. Check your {BANK_NAME} account, then confirm in the job page.")
-    flash("Thanks! Dees will confirm your transfer shortly.", "success")
+    flash("Thanks! EAS will confirm your transfer shortly.", "success")
     return redirect(url_for("job_thread", job_id=job_id))
 
 
@@ -9703,7 +9703,7 @@ def confirm_transfer(job_id):
 
 @app.route("/order/<int:order_id>/cancel", methods=["POST"])
 def cancel_order(order_id):
-    """Client cancels a catalog order that Dees hasn't fulfilled yet; the coins go back to their wallet."""
+    """Client cancels a catalog order that EAS hasn't fulfilled yet; the coins go back to their wallet."""
     user = require_login()
     if not user or not is_customer(user):
         return redirect(url_for("home"))
@@ -10130,7 +10130,7 @@ def dashboard():
         return redirect(url_for("home"))
     tech = get_artisan_profile(user["id"])
     if not tech:
-        flash("Your artisan profile is not set up yet. Please contact Dees.", "error")
+        flash("Your artisan profile is not set up yet. Please contact EAS.", "error")
         return redirect(url_for("home"))
     conn = get_db()
     videos = conn.execute("SELECT * FROM videos WHERE artisan_id=?", (tech["id"],)).fetchall()
@@ -10444,7 +10444,7 @@ def update_product(product_id):
 
 @app.route("/catalogue/request/<int:product_id>", methods=["GET", "POST"])
 def quote_request(product_id):
-    """Browse -> choose a product -> specifications -> sent to Dees. No price is calculated for the client."""
+    """Browse -> choose a product -> specifications -> sent to EAS. No price is calculated for the client."""
     user = current_user()
     if not user:
         flash("Please log in or create an account to send a request.", "login_error")
@@ -10533,7 +10533,7 @@ def quote_request(product_id):
             stored, kind = _save_attachment(f, ATTACHMENTS_UPLOAD_DIR)
             if stored:
                 conn.execute("INSERT INTO job_attachments (job_id, filename, kind) VALUES (?, ?, ?)", (job_id, stored, kind))
-        _post_system_message(conn, job_id, "Request submitted. Dees will review your specifications and reply in this chat with the final price, transport and any other costs. Nothing has been charged.")
+        _post_system_message(conn, job_id, "Request submitted. EAS will review your specifications and reply in this chat with the final price, transport and any other costs. Nothing has been charged.")
         conn.commit()
         conn.close()
     except Exception as exc:
@@ -10546,7 +10546,7 @@ def quote_request(product_id):
         return page(form, "Sorry, we could not send your request just now and nothing was submitted. Please try again.", 500)
     _record_login_attempt(f"quote:{user['id']}")
     _notify_owner_new_request(user, {"id": job_id, "title": title, "category": category, "customer_id": user["id"], "artisan_id": None}, description, "quote request")
-    flash("Your request has been sent. Dees will reply in this chat with the final price, transport and any other costs.", "success")
+    flash("Your request has been sent. EAS will reply in this chat with the final price, transport and any other costs.", "success")
     return redirect(url_for("job_thread", job_id=job_id))
 
 
@@ -10607,7 +10607,7 @@ def ask_about_product(product_id):
         cur = conn.execute("INSERT INTO jobs (customer_id, title, description, category, track, status) VALUES (?, ?, ?, ?, 'standard', 'submitted')",
                            (user["id"], title, text, category))
         job_id = cur.lastrowid
-        _post_system_message(conn, job_id, "Your question was sent to Dees with the product photo. Dees will reply in this chat.")
+        _post_system_message(conn, job_id, "Your question was sent to EAS with the product photo. EAS will reply in this chat.")
     else:
         job_id = job["id"]
     conn.execute("INSERT INTO messages (job_id, sender_id, sender_role, text, attachment_filename, attachment_kind, read_by_owner, read_by_customer, read_by_artisan) VALUES (?, ?, 'customer', ?, ?, ?, 0, 1, 0)",
@@ -10622,7 +10622,7 @@ def ask_about_product(product_id):
             _notify_owner_of_message(user, jobd, text, kind)
     except Exception as exc:
         print("[ANDY] Ask alert failed:", exc)
-    flash("Your question was sent to Dees with the product photo.", "success")
+    flash("Your question was sent to EAS with the product photo.", "success")
     return redirect(url_for("job_thread", job_id=job_id))
 
 
@@ -10644,7 +10644,7 @@ def add_to_cart(product_id):
         quantity = 1
     if product["price"] <= 0:
         conn.close()
-        flash("This item is priced on request. Tell Dees what you need and we will quote you.", "success")
+        flash("This item is priced on request. Tell EAS what you need and we will quote you.", "success")
         return redirect(url_for("request_service", category=product["category"]))
     amount = product["price"] * quantity
     conn.execute(
@@ -10722,7 +10722,7 @@ def checkout_cart():
                  (user["id"], "Catalog order (held in escrow)", -total))
     conn.commit()
     conn.close()
-    flash("Order placed! Payment held until Dees fulfills it.", "success")
+    flash("Order placed! Payment held until EAS fulfills it.", "success")
     return redirect(url_for("cart"))
 
 
@@ -10870,7 +10870,7 @@ def reels():
     vlist = []
     for r in rows:
         v = dict(r)
-        v["artisan_name"] = v["artisan_name"] or "Dees Team"
+        v["artisan_name"] = v["artisan_name"] or "EAS Team"
         v["like_count"] = conn.execute("SELECT COUNT(*) c FROM video_likes WHERE video_id=?", (v["id"],)).fetchone()["c"]
         v["comment_count"] = conn.execute("SELECT COUNT(*) c FROM video_comments WHERE video_id=?", (v["id"],)).fetchone()["c"]
         v["liked_by_me"] = bool(user) and conn.execute("SELECT 1 FROM video_likes WHERE video_id=? AND user_id=?", (v["id"], user["id"] if user else -1)).fetchone() is not None
@@ -10944,7 +10944,7 @@ def my_collection():
     """, (user["id"],)).fetchall()
     videos = [dict(r) for r in rows]
     for v in videos:
-        v["artisan_name"] = v["artisan_name"] or "Dees Team"
+        v["artisan_name"] = v["artisan_name"] or "EAS Team"
     conn.close()
     return render_template("my_collection.html", user=user, videos=videos, active_page="my_collection", auto_open_auth=False)
 
@@ -10957,7 +10957,7 @@ def tipped_videos():
     vlist = []
     for r in rows:
         v = dict(r)
-        v["artisan_name"] = v["artisan_name"] or "Dees Team"
+        v["artisan_name"] = v["artisan_name"] or "EAS Team"
         vlist.append(v)
     social = _social_data(conn, "tipped", [v["id"] for v in vlist], user)
     conn.close()
@@ -11066,11 +11066,11 @@ def pro_page():
             conn.close()
             flash("Couldn't upgrade. You may already be Pro, or your balance is too low.", "error")
             return redirect(url_for("pro_page"))
-        conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Upgraded to Dees Pro', ?)",
+        conn.execute("INSERT INTO transactions (user_id, label, amount) VALUES (?, 'Upgraded to EAS Pro', ?)",
                      (user["id"], -PRO_MEMBERSHIP_COST))
         conn.commit()
         conn.close()
-        flash("Welcome to Dees Pro! ⭐", "success")
+        flash("Welcome to EAS Pro! ⭐", "success")
         return redirect(url_for("pro_page"))
     return render_template("pro.html", user=user, pro_cost=PRO_MEMBERSHIP_COST,
                             active_page="pro", auto_open_auth=False)
@@ -11081,7 +11081,7 @@ def pro_page():
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# FEED — "today's aluminium fact" posts by Dees, with comments / product questions from signed-in users.
+# FEED — "today's aluminum fact" posts by EAS, with comments / product questions from signed-in users.
 # Switch it on or off in Site Controls. Everyone (even visitors without an account) can read it.
 # ---------------------------------------------------------------------------
 
@@ -11092,7 +11092,7 @@ def _inject_feed_flag():
         logo = sc.get("logo_url") or ""
         if logo and not logo.startswith("http"):
             logo = url_for("static", filename=f"uploads/logo/{logo}")
-        if not logo:  # built-in Dees logo until another one is uploaded in the admin
+        if not logo:  # built-in EAS logo until another one is uploaded in the admin
             logo = "/cimg/logo.png"
         return {"feed_enabled": bool(sc.get("feed_enabled", 1)), "brand_logo": logo,
                 "measure_enabled": bool(sc.get("measure_enabled", 1)), "catalog_enabled": bool(sc.get("catalog_enabled", 1)),
@@ -11216,7 +11216,7 @@ def works():
     user = current_user()
     if request.method == "POST":
         if not is_owner(user):
-            flash("Only Dees can post completed works.", "error")
+            flash("Only EAS can post completed works.", "error")
             return redirect(url_for("works"))
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
@@ -11409,7 +11409,7 @@ def delete_work(work_id):
 
 # ---------------------------------------------------------------------------
 # OUR WORK — owner uploads + artisan submissions reviewed by the owner.
-# Artisan work only goes live after approval, and is shown as DEES's work
+# Artisan work only goes live after approval, and is shown as EAS's work
 # (no artisan name is ever shown to the public).
 # ---------------------------------------------------------------------------
 WORK_CATEGORIES = ["Windows", "Doors", "Partitions", "Gates & Rails", "Other"]
@@ -11529,7 +11529,7 @@ def artisan_work():
         if not title or not files:
             flash("Add a title and at least one photo.", "error")
         elif waiting >= 10:
-            flash("You have 10 items waiting for review. Please wait for Dees to review them first.", "error")
+            flash("You have 10 items waiting for review. Please wait for EAS to review them first.", "error")
         else:
             cur = conn.execute(
                 "INSERT INTO work_posts (title, description, category, status, submitted_by) VALUES (?, ?, ?, 'pending', ?)",
@@ -11542,7 +11542,7 @@ def artisan_work():
             else:
                 conn.commit()
                 _notify_work_submitted(user, title)
-                flash("Sent to Dees for review. It goes live once approved.", "success")
+                flash("Sent to EAS for review. It goes live once approved.", "success")
         conn.close()
         return redirect(url_for("artisan_work"))
     mine = _load_work_posts(conn, "work_posts.submitted_by = ?", (user["id"],))
@@ -11594,7 +11594,7 @@ def paystack_initiate(naira_amount):
     if not user:
         return redirect(url_for("home"))
     if not paystack_configured():
-        flash("Online top-up isn't switched on yet. Please contact Dees.", "error")
+        flash("Online top-up isn't switched on yet. Please contact EAS.", "error")
         return redirect(url_for("wallet"))
     if naira_amount < 100 or naira_amount > 1000000:
         flash("Please choose an amount between ₦100 and ₦1,000,000.", "error")
@@ -11718,7 +11718,7 @@ def settings_verify():
     conn.execute("INSERT INTO identity_checks (user_id, q1, a1, q2, a2, secret) VALUES (?, ?, ?, ?, ?, ?)",
                  (user["id"], q1, generate_password_hash(a1), q2, generate_password_hash(a2), generate_password_hash(secret)))
     conn.commit(); conn.close()
-    flash("Saved. Your answers are stored scrambled, so nobody (including Dees) can read them.", "success")
+    flash("Saved. Your answers are stored scrambled, so nobody (including EAS) can read them.", "success")
     return redirect(url_for("settings") + "#verify")
 
 
