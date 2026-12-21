@@ -2245,25 +2245,21 @@ TEMPLATES = {
 
 {% if request.endpoint == 'home' %}
 <div id="splash" aria-label="{{ BRAND_NAME }}">
-  <div class="splash-glow"></div>
   <div class="splash-center">
     <div class="splash-float">
-      <div class="splash-logo">{% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}<span class="splash-word">{{ BRAND_NAME|upper }}<span>.</span></span></div>
+      <div class="splash-logo">{% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}</div>
     </div>
-    <div class="splash-shadow"></div>
-    <div class="splash-caption">{{ BRAND_SERVICE }}<br><span style="opacity:.8;font-weight:500;">{{ BRAND_MOTTO }}</span></div>
   </div>
   <div class="splash-bar"><i></i></div>
-  <div class="splash-tap">Tap to continue</div>
 </div>
 {% endif %}
 
 <div class="mobile-topbar">
+  <button onclick="toggleMenu()" class="hamburger-btn" aria-label="Open menu" aria-expanded="false">☰</button>
   {% if brand_logo %}<img class="brand-img" src="{{ brand_logo }}" alt="{{ BRAND_NAME }}">{% else %}<span class="logo-mark"></span>{% endif %}
   <span class="mobile-topbar-title">{{ BRAND_SHORT }}.</span>
   {% set sm = true %}<button type="button" class="mode-switch{{ ' sm' if sm }}" role="switch" aria-checked="{{ 'true' if dark else 'false' }}" aria-label="Dark mode" onclick="toggleMode()"><span class="ms-ico ms-sun">☀️</span><span class="ms-ico ms-moon">🌙</span><span class="ms-knob"></span></button>
   <a href="{{ url_for('contact_support') if (user and user.role in ('customer', 'artisan')) else url_for('help_page') }}" class="help-icon-btn" title="Help / Client Care" aria-label="Help and client care">💬</a>
-  <button onclick="toggleMenu()" class="hamburger-btn{% if user %} dup-tab{% endif %}" aria-label="Open menu" aria-expanded="false">☰</button>
 </div>
 
 <div id="lb" class="lb" aria-hidden="true">
@@ -2397,6 +2393,42 @@ TEMPLATES = {
         {% endif %}
       {% endwith %}
       <script>
+(function(){
+  var P={"chat": "<path d=\\"M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 20l1.1-4.9A8.4 8.4 0 1 1 21 11.5z\\"/>", "camera": "<path d=\\"M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z\\"/><circle cx=\\"12\\" cy=\\"13\\" r=\\"4\\"/>", "clip": "<path d=\\"M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5\\"/>", "clipboard": "<path d=\\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\\"/><rect x=\\"8\\" y=\\"2\\" width=\\"8\\" height=\\"4\\" rx=\\"1\\"/>", "cart": "<circle cx=\\"9\\" cy=\\"21\\" r=\\"1\\"/><circle cx=\\"20\\" cy=\\"21\\" r=\\"1\\"/><path d=\\"M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6\\"/>", "checkc": "<path d=\\"M22 11.1V12a10 10 0 1 1-5.9-9.1\\"/><path d=\\"M22 4L12 14l-3-3\\"/>", "bell": "<path d=\\"M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9\\"/><path d=\\"M13.7 21a2 2 0 0 1-3.4 0\\"/>", "lock": "<rect x=\\"3\\" y=\\"11\\" width=\\"18\\" height=\\"11\\" rx=\\"2\\"/><path d=\\"M7 11V7a5 5 0 0 1 10 0v4\\"/>", "gear": "<circle cx=\\"12\\" cy=\\"12\\" r=\\"3\\"/><path d=\\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\\"/>", "alert": "<path d=\\"M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z\\"/><path d=\\"M12 9v4M12 17h.01\\"/>", "wrench": "<path d=\\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z\\"/>", "x": "<path d=\\"M18 6L6 18M6 6l12 12\\"/>", "home": "<path d=\\"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\\"/><path d=\\"M9 22V12h6v10\\"/>", "news": "<path d=\\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2\\"/><path d=\\"M18 14h-8M15 18h-5M10 6h8v4h-8z\\"/>", "ruler": "<path d=\\"M21.3 8.7L8.7 21.3a1 1 0 0 1-1.4 0l-4.6-4.6a1 1 0 0 1 0-1.4L15.3 2.7a1 1 0 0 1 1.4 0l4.6 4.6a1 1 0 0 1 0 1.4z\\"/><path d=\\"M7.5 10.5l2 2M10.5 7.5l2 2M13.5 4.5l2 2M4.5 13.5l2 2\\"/>", "bug": "<rect x=\\"8\\" y=\\"6\\" width=\\"8\\" height=\\"14\\" rx=\\"4\\"/><path d=\\"M19 7l-3 2M5 7l3 2M19 19l-3-2M5 19l3-2M20 13h-4M4 13h4M10 4l1 2M14 4l-1 2\\"/>", "key": "<path d=\\"M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4\\"/>", "film": "<rect x=\\"2\\" y=\\"2\\" width=\\"20\\" height=\\"20\\" rx=\\"2.2\\"/><path d=\\"M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5\\"/>", "coin": "<circle cx=\\"12\\" cy=\\"12\\" r=\\"9\\"/><path d=\\"M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4\\"/>", "heart": "<path d=\\"M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z\\"/>", "search": "<circle cx=\\"11\\" cy=\\"11\\" r=\\"8\\"/><path d=\\"M21 21l-4.3-4.3\\"/>", "window": "<rect x=\\"3\\" y=\\"3\\" width=\\"18\\" height=\\"18\\" rx=\\"1.5\\"/><path d=\\"M12 3v18M3 12h18\\"/>", "sun": "<circle cx=\\"12\\" cy=\\"12\\" r=\\"5\\"/><path d=\\"M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4\\"/>", "moon": "<path d=\\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\\"/>", "half": "<circle cx=\\"12\\" cy=\\"12\\" r=\\"9\\"/><path d=\\"M12 3a9 9 0 0 1 0 18z\\"/>", "basket": "<path d=\\"M3 9h18l-2 11H5z\\"/><path d=\\"M8 9l4-6 4 6M9 13v4M15 13v4\\"/>", "chart": "<path d=\\"M18 20V10M12 20V4M6 20v-6\\"/>", "user": "<path d=\\"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\\"/><circle cx=\\"12\\" cy=\\"7\\" r=\\"4\\"/>", "smile": "<circle cx=\\"12\\" cy=\\"12\\" r=\\"10\\"/><path d=\\"M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01\\"/>", "mic": "<rect x=\\"9\\" y=\\"2\\" width=\\"6\\" height=\\"12\\" rx=\\"3\\"/><path d=\\"M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8\\"/>", "bulb": "<path d=\\"M9 18h6M10 22h4\\"/><path d=\\"M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z\\"/>", "door": "<path d=\\"M5 21V3h11v18M3 21h18\\"/><path d=\\"M13 12h.01\\"/>", "image": "<rect x=\\"3\\" y=\\"3\\" width=\\"18\\" height=\\"18\\" rx=\\"2\\"/><circle cx=\\"8.5\\" cy=\\"8.5\\" r=\\"1.5\\"/><path d=\\"M21 15l-5-5L5 21\\"/>", "book": "<path d=\\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\\"/><path d=\\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\\"/>", "phone": "<path d=\\"M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z\\"/>", "mail": "<path d=\\"M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z\\"/><path d=\\"M22 6l-10 7L2 6\\"/>", "pin": "<path d=\\"M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z\\"/><circle cx=\\"12\\" cy=\\"10\\" r=\\"3\\"/>", "file": "<path d=\\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\\"/><path d=\\"M14 2v6h6M8 13h8M8 17h8\\"/>", "card": "<rect x=\\"1\\" y=\\"4\\" width=\\"22\\" height=\\"16\\" rx=\\"2\\"/><path d=\\"M1 10h22\\"/>", "box": "<path d=\\"M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7z\\"/><path d=\\"M3.3 7L12 12l8.7-5M12 22V12\\"/>", "download": "<path d=\\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3\\"/>", "building": "<rect x=\\"4\\" y=\\"2\\" width=\\"16\\" height=\\"20\\" rx=\\"1\\"/><path d=\\"M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01\\"/>", "info": "<circle cx=\\"12\\" cy=\\"12\\" r=\\"10\\"/><path d=\\"M12 16v-4M12 8h.01\\"/>", "trash": "<path d=\\"M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2\\"/>", "target": "<circle cx=\\"12\\" cy=\\"12\\" r=\\"10\\"/><circle cx=\\"12\\" cy=\\"12\\" r=\\"6\\"/><circle cx=\\"12\\" cy=\\"12\\" r=\\"2\\"/>", "grid": "<rect x=\\"3\\" y=\\"3\\" width=\\"7\\" height=\\"7\\"/><rect x=\\"14\\" y=\\"3\\" width=\\"7\\" height=\\"7\\"/><rect x=\\"14\\" y=\\"14\\" width=\\"7\\" height=\\"7\\"/><rect x=\\"3\\" y=\\"14\\" width=\\"7\\" height=\\"7\\"/>", "pen": "<path d=\\"M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z\\"/>", "shield": "<path d=\\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\\"/>", "robot": "<rect x=\\"4\\" y=\\"8\\" width=\\"16\\" height=\\"12\\" rx=\\"2\\"/><path d=\\"M12 8V4M9 14h.01M15 14h.01\\"/><circle cx=\\"12\\" cy=\\"3\\" r=\\"1\\"/>", "star": "<path d=\\"M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z\\"/>", "send": "<path d=\\"M22 2L11 13M22 2l-7 20-4-9-9-4z\\"/>", "menu": "<path d=\\"M3 6h18M3 12h18M3 18h18\\"/>"}, M={"💬": "chat", "📸": "camera", "📎": "clip", "📋": "clipboard", "🛒": "cart", "✅": "checkc", "🔔": "bell", "🔒": "lock", "⚙": "gear", "🎛": "gear", "⚠": "alert", "🚧": "alert", "🔺": "alert", "🛠": "wrench", "🔧": "wrench", "🧰": "wrench", "✕": "x", "❌": "x", "🏠": "home", "📰": "news", "📐": "ruler", "📏": "ruler", "🐞": "bug", "🔑": "key", "🎬": "film", "🪙": "coin", "💚": "heart", "🤍": "heart", "❤": "heart", "🔎": "search", "🔍": "search", "🪟": "window", "☀": "sun", "🌙": "moon", "🌗": "half", "🧺": "basket", "📊": "chart", "🧑‍🔧": "user", "🧑": "user", "👋": "smile", "🙌": "smile", "🎉": "smile", "😊": "smile", "🙂": "smile", "🎤": "mic", "💡": "bulb", "🚪": "door", "🖼": "image", "🎨": "image", "📚": "book", "📞": "phone", "✉": "mail", "📍": "pin", "📄": "file", "📝": "file", "💳": "card", "📦": "box", "📥": "download", "🏢": "building", "ℹ": "info", "🗑": "trash", "🎯": "target", "🧩": "grid", "✍": "pen", "🛡": "shield", "🤖": "robot", "⭐": "star", "➤": "send", "☰": "menu"};
+  var VS=String.fromCharCode(65039), keys=Object.keys(M).sort(function(a,b){return b.length-a.length;});
+  var RX=new RegExp(keys.join('|'),'g');
+  var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,INPUT:1,OPTION:1,TITLE:1,NOSCRIPT:1,SVG:1,svg:1};
+  function svg(n){return '<svg class="ic" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>';}
+  function skip(el){return !el||el.closest('#splash,.msg-text,.rev-text,[data-keep-emoji]');}
+  function fix(node){
+    var t=node.nodeValue; if(!t) return;
+    var clean=t.split(VS).join(''); RX.lastIndex=0; if(!RX.test(clean)) return;
+    var p=node.parentNode; if(!p||SKIP[p.nodeName]||skip(p)) return;
+    RX.lastIndex=0; var frag=document.createDocumentFragment(), last=0, m;
+    while((m=RX.exec(clean))){
+      if(m.index>last) frag.appendChild(document.createTextNode(clean.slice(last,m.index)));
+      var s=document.createElement('span'); s.className='ic-w'; s.innerHTML=svg(M[m[0]]); frag.appendChild(s);
+      last=m.index+m[0].length;
+    }
+    if(last<clean.length) frag.appendChild(document.createTextNode(clean.slice(last)));
+    p.replaceChild(frag,node);
+  }
+  function scan(root){
+    if(!root||root.nodeType===8) return;
+    if(root.nodeType===3){fix(root);return;}
+    if(root.nodeType!==1||SKIP[root.nodeName]||root.id==='splash') return;
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){var q=n.parentNode;return(q&&!SKIP[q.nodeName])?1:2;}}),list=[],n;
+    while((n=w.nextNode())) list.push(n);
+    list.forEach(fix);
+  }
+  function go(){scan(document.body); new MutationObserver(function(ms){ms.forEach(function(m){
+      if(m.type==='characterData') fix(m.target);
+      else m.addedNodes.forEach(function(x){if(!(x.nodeType===1&&x.classList.contains('ic-w'))) scan(x);});
+    });}).observe(document.body,{childList:true,subtree:true,characterData:true});}
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go();
+})();
+</script>
+<script>
 (function(){
   // Shrinks photos on the phone before they are sent: fewer MB to upload and no "low memory" errors.
   var MAXSIDE = 1600, QUALITY = 0.74, SKIP_UNDER = 350 * 1024;
@@ -3204,10 +3236,10 @@ MORE_TEMPLATES_1 = {
   </div>
   {% endif %}
   <div class="hero-overlay">
-    <div class="hero-kicker">All-in-one service provider</div>
-    <h1 class="hero-name hero-headline">Crafted in Aluminium. Built to Beautify.</h1>
+    <div class="hero-kicker">Dees Aluminium</div>
+    <h1 class="hero-name hero-headline">Aluminium windows, doors and partitions</h1>
     {% set old_tag = "Connecting you with trusted artisans when you need them." %}
-    <p class="hero-title">{% if site.tagline and site.tagline != old_tag %}{{ site.tagline }}{% else %}Windows, doors, partitions and every aluminium service, simple and in one place.{% endif %}</p>
+    <p class="hero-title">{% if site.tagline and site.tagline != old_tag %}{{ site.tagline }}{% else %}Choose a product, send your size and agree the price with us in chat. We make it and deliver it.{% endif %}</p>
     {% if not user or user.role == 'customer' %}
     <div class="hero-actions">
       {% if user %}<a href="{{ url_for('request_service') }}" class="btn btn-purple">Request a Service</a>
@@ -3238,8 +3270,8 @@ MORE_TEMPLATES_1 = {
 <section class="lp-section" id="catalogue" style="padding-bottom:0;">
   <div class="lp-head reveal">
     <span class="lp-eyebrow">Featured</span>
-    <h2 class="lp-title">See what you want. Choose what suits you.</h2>
-    <p class="hc-sub">Know what you are paying for, then order with confidence. Tap <b>Explore &amp; Order</b> and tell us the size, thickness, colour and glass colour. Partitions are viewed on site by our fabricator first.</p>
+    <h2 class="lp-title">Choose your window or door</h2>
+    <p class="hc-sub">Tap <b>Explore &amp; Order</b> and tell us the size, thickness, colour and glass colour. Partitions are viewed on site by our fabricator first.</p>
   </div>
   <div class="hc-grid">{% for p in featured %}{{ pcard(p) }}{% endfor %}</div>
 </section>
@@ -3405,8 +3437,8 @@ MORE_TEMPLATES_1 = {
 
 <section class="lp-section" id="contact">
   <div class="lp-contact reveal">
-    <h2 class="lp-title">Ready to get started?</h2>
-    <p class="lp-lead">Tell Dees what you need and we will take it from there.</p>
+    <h2 class="lp-title">Ready to order?</h2>
+    <p class="lp-lead">Choose a product from the catalogue, or tell us what you need.</p>
     {% if not user %}
     <div class="lp-cta-row">
       <button class="btn btn-purple" onclick="document.getElementById('authModal').classList.add('open')">Request a Service</button>
@@ -3432,14 +3464,15 @@ MORE_TEMPLATES_1 = {
 
 "_about_section.html": '''<div class="about-grid">
   <div class="about-text">
+    <div class="owner-card reveal"><img src="/cimg/owner.jpg" alt="Orji Daniel Precious" width="88" height="88" loading="lazy"><div><b>Orji Daniel Precious</b><span>Dees Aluminium</span></div></div>
     <div class="lp-head reveal">
       <span class="lp-eyebrow">About</span>
       <h2 class="lp-title">About Dees</h2>
-      <p class="lp-lead">{% if site.about_text %}{{ site.about_text }}{% else %}Dees is an aluminum (alloy) service company. We make it easy to get windows, doors, partitions and curtain walls made, fitted and repaired by our own team of artisans.{% endif %}</p>
+      <p class="lp-lead">{% if site.about_text %}{{ site.about_text }}{% else %}Dees Aluminium makes aluminium windows, doors and partitions, and delivers them to you.{% endif %}</p>
     </div>
     <div class="about-points">
-      <div class="about-point reveal" style="--d:0ms"><span class="ap-ico">🎯</span><div><h3>Our purpose</h3><p>To make aluminum work simple: one place to ask, agree and follow the job.</p></div></div>
-      <div class="about-point reveal" style="--d:80ms"><span class="ap-ico">🧩</span><div><h3>The problem we solve</h3><p>Finding a reliable fabricator, agreeing a clear price and knowing how the job is going can be hard. Dees keeps it all in one chat.</p></div></div>
+      <div class="about-point reveal" style="--d:0ms"><span class="ap-ico">🎯</span><div><h3>What we do</h3><p>We make aluminium windows, doors and partitions, and we deliver them.</p></div></div>
+      <div class="about-point reveal" style="--d:80ms"><span class="ap-ico">🧩</span><div><h3>How ordering works</h3><p>Pick a product, send your size, agree the price with us in chat, then we make it and deliver it.</p></div></div>
     </div>
     <a class="btn btn-outline about-link" href="{{ url_for('works') }}">See our work →</a>
   </div>
@@ -4687,7 +4720,12 @@ MORE_TEMPLATES_3 = {
         <div class="video-info">
           <div class="video-title">{{ p.name }}</div>
           <div style="font-size:11px;color:var(--text-muted);">{{ p.category }} · ₦{{ "{:,}".format(p.price) }}{% if p.colour %} · {{ p.colour }}{% endif %}{% if p.style %} · {{ p.style }}{% endif %}</div>
-          <details class="cp-edit"><summary>Edit this product</summary>
+          <form method="POST" action="{{ url_for('update_product_text', product_id=p.id) }}" class="cp-desc" id="p{{ p.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="d{{ p.id }}">Description</label>
+            <textarea id="d{{ p.id }}" name="description" rows="3" maxlength="600" placeholder="Write the description customers will see under this product">{{ p.description or '' }}</textarea>
+            <button class="btn btn-purple" type="submit">Save description</button>
+          </form>
+          <details class="cp-edit"><summary>Edit more (photo, price, name)</summary>
             <form method="POST" action="{{ url_for('update_product', product_id=p.id) }}" enctype="multipart/form-data" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="text" name="name" value="{{ p.name }}" maxlength="120" placeholder="Product name" required aria-label="Product name">
               <select name="category" aria-label="Category">{% for c in categories %}<option {{ 'selected' if c == p.category }}>{{ c }}</option>{% endfor %}</select>
@@ -7366,6 +7404,12 @@ html.js .reveal.in .lp-step-num { animation: stepPulse 2.4s .6s ease-out 2; }
 .work-reviews { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
 .rev-toggle { width: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; text-align: left; background: none; border: none; color: inherit; font-size: 14px; cursor: pointer; padding: 6px 0; font-family: inherit; }
 .rev-stars { color: #F5B301; letter-spacing: 1px; }
+.ic-w { display: inline-flex; align-items: center; vertical-align: -0.16em; line-height: 1; }
+.ic { width: 1.15em; height: 1.15em; color: #22C55E; flex: none; }
+[data-theme="light"] .ic, body.light .ic { color: #16A34A; }
+.msg .ic, .voice-label .ic, .btn-purple .ic, .send-btn .ic, .rq-chip.primary .ic, button.primary .ic, .liked .ic, .btn-green .ic, .cat-add .ic { color: currentColor; }
+.dup-tab .icon .ic, .tabbar .ic, nav .ic { width: 1.25em; height: 1.25em; }
+
 .rev-cta { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--accent); }
 .rev-panel { padding-top: 10px; }
 .rev-item { padding: 12px 0; border-top: 1px solid var(--border); }
@@ -7912,6 +7956,28 @@ html.no-splash #splash { display: none; }
 .brand-img { display: block; object-fit: contain; height: 34px; width: auto; max-width: 120px; border-radius: 8px; }
 .splash-logo .brand-img { height: .95em; max-width: 70vw; border-radius: 16px; }
 .mobile-topbar .brand-img { height: 28px; }
+.cp-desc { margin: 10px 0 6px; display: flex; flex-direction: column; gap: 6px; }
+.cp-desc label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.cp-desc textarea { width: 100%; box-sizing: border-box; font-size: 15px; min-height: 76px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: inherit; font-family: inherit; }
+.cp-desc .btn { align-self: flex-start; padding: 8px 16px; font-size: 14px; }
+.owner-card { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
+.owner-card img { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 2px solid #22C55E; flex: none; }
+.owner-card b { display: block; font-size: 17px; font-weight: 600; color: var(--text-primary, inherit); }
+.owner-card span { display: block; font-size: 13.5px; color: var(--text-muted); margin-top: 2px; }
+
+.mobile-topbar .hamburger-btn { margin: 0 2px 0 -8px; padding: 0; flex: none; }
+.mobile-topbar .hamburger-btn .ic { width: 26px; height: 26px; }
+.sidebar nav, .sidebar .bottom-links { padding-left: 10px; padding-right: 10px; }
+.sidebar nav a, .sidebar nav button, .sidebar .bottom-links a, .sidebar .bottom-links button { position: relative; padding: 9px 12px; margin: 1px 0; border-radius: 8px; gap: 10px; font-size: 14px; font-weight: 500; border-left: 0; }
+.sidebar nav a.active, .sidebar .bottom-links a.active { background: var(--chrome-active); color: var(--chrome-text); border-left: 0; font-weight: 600; }
+.sidebar nav a.active::before, .sidebar .bottom-links a.active::before { content: ''; position: absolute; left: -10px; top: 50%; transform: translateY(-50%); width: 4px; height: 22px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.sidebar .icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; font-size: 16px; }
+.sidebar .icon .ic { width: 18px; height: 18px; }
+.sidebar .nav-section-label { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; padding: 16px 12px 6px; }
+.sidebar .bottom-links .mode-row { padding-left: 12px; padding-right: 12px; }
+.sidebar nav a, .sidebar nav button, .sidebar .bottom-links a, .sidebar .bottom-links button { min-height: 40px; font-size: 15px; }
+.sidebar .icon .ic { width: 19px; height: 19px; }
+
 .splash-logo .logo-mark {
   border-left: .55em solid transparent; border-right: .55em solid transparent;
   border-bottom: .95em solid var(--accent);
@@ -7931,8 +7997,13 @@ html.no-splash #splash { display: none; }
 }
 .splash-smile { display: inline-block; animation: splashPop 1.6s 1.6s ease-in-out infinite; }
 .splash-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.08); }
-.splash-bar i { display: block; height: 100%; width: 0; background: #60A5FA; animation: splashBar 3.7s linear forwards; }
+.splash-bar i { display: block; height: 100%; width: 0; background: #22C55E; animation: splashBar 3.7s linear forwards; }
 .splash-tap { position: absolute; bottom: 22px; left: 0; right: 0; font-size: 12px; color: rgba(255,255,255,.4); animation: splashUp 1s 1.8s ease both; }
+
+#splash, #splash .splash-center { background: #000; }
+#splash .splash-center { padding: 0; width: 100%; }
+#splash .splash-logo { filter: none; }
+#splash .splash-logo .brand-img { height: auto; width: min(94vw, 600px); max-width: none; border-radius: 0; background: #000; }
 @keyframes splashFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-16px); } }
 @keyframes splashShadow { 0%,100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.78); opacity: .5; } }
 @keyframes splashGlow { 0%,100% { opacity: .22; transform: scale(1); } 50% { opacity: .38; transform: scale(1.08); } }
@@ -10321,6 +10392,21 @@ def social_comment_delete(comment_id):
     if row:
         return _social_back(row["kind"], row["item_id"])
     return redirect(url_for("home"))
+
+
+@app.route("/dashboard/product_text/<int:product_id>", methods=["POST"])
+def update_product_text(product_id):
+    """Quick edit of just the description shown under a product. Survives restarts like any admin edit."""
+    user = require_owner()
+    if not user:
+        return redirect(url_for("home"))
+    conn = get_db()
+    conn.execute("UPDATE products SET description = ?, seed_locked = 1 WHERE id = ?",
+                 (request.form.get("description", "").strip()[:600], product_id))
+    conn.commit()
+    conn.close()
+    flash("Description saved.", "success")
+    return redirect(url_for("dashboard_catalog") + "#p" + str(product_id))
 
 
 @app.route("/dashboard/update_product/<int:product_id>", methods=["POST"])
