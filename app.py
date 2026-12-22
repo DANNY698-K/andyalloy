@@ -976,9 +976,8 @@ _logo_cache = {}
 def _current_logo_value():
     try:
         conn = get_db()
-        row = conn.execute("SELECT logo_url FROM site_content ORDER BY id LIMIT 1").fetchone()
         conn.close()
-        return (row["logo_url"] if row else "") or ""
+        return ""  # the built-in EAS logo is the only logo; old uploaded ones are ignored
     except Exception:
         return ""
 
@@ -4364,12 +4363,7 @@ function filterChats() {
 <div class="section">
   <div class="section-title" style="font-size:14px;">Logo</div>
   {% if brand_logo %}<img src="{{ brand_logo }}" alt="Current logo" style="height:80px;border-radius:12px;background:#0A1426;padding:8px;margin-bottom:8px;">{% endif %}
-  <form method="POST" action="{{ url_for('upload_logo') }}" enctype="multipart/form-data" class="auth-form" style="max-width:340px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="file" name="logo" accept=".png,.jpg,.jpeg,.webp" required>
-    <div style="font-size:12px;color:var(--text-muted);">Square PNG with a transparent background, at least 512×512, works best. It shows on the splash screen, menus, browser tab, phone icon and link previews.</div>
-    <button class="btn btn-purple" type="submit">Save logo</button>
-  </form>
-  {% if brand_logo %}<form method="POST" action="{{ url_for('upload_logo') }}" style="margin-top:8px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="remove" value="1"><button class="btn btn-outline" type="submit">Remove logo</button></form>{% endif %}
+  <div style="font-size:12px;color:var(--text-muted);">The EAS logo is built into the app and shows everywhere: splash screen, menus, footer, phone icon and link previews.</div>
 </div>
 
 <div class="section">
@@ -11085,11 +11079,10 @@ def pro_page():
 def _inject_feed_flag():
     try:
         sc = get_site_content()
-        logo = sc.get("logo_url") or ""
-        if logo and not logo.startswith("http"):
-            logo = url_for("static", filename=f"uploads/logo/{logo}")
-        if not logo:  # built-in EAS logo until another one is uploaded in the admin
-            logo = "/cimg/logo.png"
+        # The built-in EAS logo is the only logo (any old uploaded logo is ignored). The ?v= value changes
+        # with the image so phones and browsers drop the old cached logo.
+        _lb = _builtin_image_bytes("logo.png") or b""
+        logo = "/cimg/logo.png?v=" + hashlib.md5(_lb).hexdigest()[:8]
         return {"feed_enabled": bool(sc.get("feed_enabled", 1)), "brand_logo": logo,
                 "measure_enabled": bool(sc.get("measure_enabled", 1)), "catalog_enabled": bool(sc.get("catalog_enabled", 1)),
                 "reels_enabled": bool(sc.get("reels_enabled", 1)), "tipped_enabled": bool(sc.get("tipped_videos_enabled", 1))}
