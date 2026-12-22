@@ -2356,7 +2356,7 @@ TEMPLATES = {
         <a href="{{ url_for('home') }}" class="{{ 'active' if active_page == 'home' }}">Home</a>
         <a href="{{ url_for('services') }}" class="{{ 'active' if active_page == 'services' }}">Services</a>
         <a href="{{ url_for('home') }}#how-it-works">How it works</a>
-        <a href="{{ url_for('home') }}#about">About</a>
+        <a href="{{ url_for('about') }}">About</a>
         <a href="{{ url_for('works') }}" class="{{ 'active' if active_page == 'works' }}">Our Work</a>
         {% if feed_enabled %}<a href="{{ url_for('feed') }}" class="{{ 'active' if active_page == 'feed' }}">Facts</a>{% endif %}
         {% if catalog_enabled %}<a href="{{ url_for('catalog') }}" class="{{ 'active' if active_page == 'catalog' }}">Catalogue</a>{% endif %}
@@ -2488,7 +2488,7 @@ TEMPLATES = {
           <a href="{{ url_for('home') }}">Home</a>
           <a href="{{ url_for('services') }}" class="{{ 'active' if active_page == 'services' }}">Services</a>
           <a href="{{ url_for('home') }}#how-it-works">How it works</a>
-          <a href="{{ url_for('home') }}#about">About</a>
+          <a href="{{ url_for('about') }}">About</a>
           <a href="{{ url_for('works') }}">Our Work</a>
           {% if catalog_enabled %}<a href="{{ url_for('catalog') }}">Catalogue</a>{% endif %}
         </div>
@@ -3430,10 +3430,6 @@ MORE_TEMPLATES_1 = {
   </a>
 </section>
 {% endif %}
-
-<section class="lp-section" id="about">
-  {% include "_about_section.html" %}
-</section>
 
 <section class="lp-section" id="contact">
   <div class="lp-contact reveal">
