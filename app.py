@@ -5136,13 +5136,13 @@ MORE_TEMPLATES_3 = {
 {% block title %}Guided Consultation | EAS{% endblock %}
 {% block content %}
 <div class="cg">
-  <a class="cg-back" href="{{ url_for('services') }}#consultation">← Back to services</a>
   <div class="rq-chat" id="rq">
     <div class="rq-head">
+      <a class="cg-back" href="{{ url_for('services') }}#consultation" aria-label="Back to services">&larr;</a>
       <div class="rq-avatar" aria-hidden="true">A</div>
-      <div><div class="rq-name">Engineered Aluminum Solutions Consultation</div><div class="rq-status"><span class="rq-dot"></span>Guidance only · not an inspection or quotation</div></div>
+      <div><div class="rq-name">Engineered Aluminum Solutions</div><div class="rq-status"><span class="rq-dot"></span>Consultation · guidance only, not a quotation</div></div>
     </div>
-    <div class="cg-note"><b>Your safety comes first.</b> This guidance is general. Some projects need professional measurements or an on-site assessment.</div>
+    <div class="cg-note"><b>Your safety comes first.</b> This guidance is general. Some projects need professional measurements or an on-site check.</div>
     <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Guided consultation"></div>
     <div class="rq-quick" id="rqQuick"></div>
     <form class="rq-composer" id="rqComposer" autocomplete="off">
@@ -7853,6 +7853,26 @@ body.dark-mode .svcp-art { background: rgba(7,12,26,.55); }
 .cg .rq-chat { height: calc(100dvh - 118px); min-height: 520px; max-width: 680px; }
 .cg .rq-composer:has(textarea:disabled) { display: none; }
 .cg .rq-quick { max-height: 32vh; }
+/* Full-screen, WhatsApp-style consultation chat */
+.cg-back { margin: 0; min-height: 0; line-height: 1; font-size: 26px; padding: 4px 6px 4px 0; color: var(--navy); }
+@media (max-width: 900px) {
+  .cg { position: fixed; inset: 0; z-index: 9000; max-width: none; margin: 0; background: #0A1426; }
+  .cg .rq-chat { height: 100%; height: 100dvh; min-height: 0; max-width: none; border: 0; border-radius: 0; }
+  .cg .rq-head { padding: 8px 12px; gap: 10px; }
+  .cg .rq-name { font-size: 16px; line-height: 1.2; }
+  .cg .rq-status { font-size: 11.5px; line-height: 1.25; }
+  .cg .rq-avatar { width: 40px; height: 40px; }
+  .cg-note { padding: 5px 12px; font-size: 11.5px; line-height: 1.3; }
+  .cg .rq-body { padding: 12px 10px 8px; gap: 6px; }
+  .cg .rq-msg { max-width: 100%; }
+  .cg .rq-msg .rq-av { display: none; }
+  .cg .rq-msg.andy .rq-bub { max-width: 88%; }
+  .cg .rq-msg.user .rq-bub { max-width: 88%; }
+  .cg .rq-bub { font-size: 15.5px; line-height: 1.4; padding: 8px 12px; border-radius: 12px; }
+  .cg .rq-quick { padding: 8px 10px 12px; max-height: 42vh; border-top: 1px solid var(--border); background: #0F1A30; }
+  .cg .rq-chip { font-size: 15px; min-height: 44px; }
+  .cg .rq-composer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+}
 .cg-consent-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 13.5px; line-height: 1.45; cursor: pointer; }
 .cg-consent-row input { width: 22px; height: 22px; flex: 0 0 22px; margin: 1px 0 0; accent-color: #22C55E; }
 @media (max-width: 720px) {
