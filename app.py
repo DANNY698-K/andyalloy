@@ -3138,7 +3138,6 @@ window.startAndyTour = function() {
       <h3 class="modal-headline">Let's get you set up 👋</h3>
       {% for c, m in get_flashed_messages(with_categories=true) %}{% if c == 'signup_error' %}<div class="auth-err" role="alert">{{ m }}</div>{% endif %}{% endfor %}
       <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">A free account is all it takes to request a service, chat with EAS, and start browsing.</p>
-      {% if google_ready() %}<a class="g-btn" href="{{ url_for('login_google') }}"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</a><div class="g-or"><span>or</span></div>{% endif %}
       <form class="auth-form" method="POST" action="{{ url_for('signup_customer') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="name" placeholder="Full name" autocomplete="name" required>
         <input type="email" name="email" placeholder="Email address" autocomplete="email" required>
@@ -3146,6 +3145,7 @@ window.startAndyTour = function() {
         <button class="btn btn-purple" type="submit">Create my account</button>
         <p class="terms-note">Terms and conditions apply. By continuing you agree to our <a href="{{ url_for('terms') }}">Terms &amp; Conditions</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</p>
       </form>
+      {% if google_ready() %}<div class="g-or"><span>or</span></div><a class="g-btn" href="{{ url_for('login_google') }}"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Sign up with Google</a>{% endif %}
       <p style="font-size:12px;text-align:center;margin-top:14px;color:var(--text-muted);">
         Already with us? <a href="#" style="color:var(--accent);font-weight:600;" onclick="showStep('loginForm')">Log in instead</a>
       </p>
@@ -3155,13 +3155,13 @@ window.startAndyTour = function() {
       <h3 class="modal-headline">Welcome back 🙌</h3>
       {% for c, m in get_flashed_messages(with_categories=true) %}{% if c == 'login_error' %}<div class="auth-err" role="alert">{{ m }}</div>{% endif %}{% endfor %}
       <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">Good to see you again — log in to pick up where you left off.</p>
-      {% if google_ready() %}<a class="g-btn" href="{{ url_for('login_google') }}"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</a><div class="g-or"><span>or</span></div>{% endif %}
       <form class="auth-form" method="POST" action="{{ url_for('login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="email" name="email" placeholder="Email address" value="{{ session.get('login_email', '') }}" autocomplete="username" required>
         <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
         <button class="btn btn-purple" type="submit">Log in</button>
         <p class="terms-note">Terms and conditions apply. By continuing you agree to our <a href="{{ url_for('terms') }}">Terms &amp; Conditions</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</p>
       </form>
+      {% if google_ready() %}<div class="g-or"><span>or</span></div><a class="g-btn" href="{{ url_for('login_google') }}"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</a>{% endif %}
       <p style="font-size:12px;text-align:center;margin-top:10px;">
         <a href="{{ url_for('forgot_password') }}" style="color:var(--text-muted);">Forgot your password?</a>
       </p>
@@ -6685,9 +6685,9 @@ main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
 .modal-box { background: #fff; border-radius: 16px; padding: 26px; width: 320px; position: relative; max-height: 90vh; overflow-y: auto; }
 .close-btn { position: absolute; top: 10px; right: 16px; cursor: pointer; font-size: 20px; color: #999; }
 .auth-form { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-.g-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; min-height: 46px; padding: 0 16px; border-radius: 12px; background: #fff; color: #1f1f1f; border: 1px solid #dadce0; font-weight: 600; font-size: 15px; text-decoration: none; }
+.g-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; min-height: 46px; padding: 0 16px; border-radius: 12px; background: #fff; color: #1f1f1f; border: 1px solid #dadce0; font-weight: 600; font-size: 15px; text-decoration: none; }
 .g-btn:hover { background: #f7f8f8; }
-.g-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 -2px; color: var(--text-muted); font-size: 12px; }
+.g-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; color: var(--text-muted); font-size: 12px; }
 .g-or::before, .g-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .auth-form input, .auth-form select, .auth-form textarea { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; }
 .btn-google {
