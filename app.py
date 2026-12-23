@@ -270,7 +270,7 @@ GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "REPLACE_ME")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "REPLACE_ME")
 
 
-GOOGLE_SIGNIN_ENABLED = os.environ.get("GOOGLE_SIGNIN_ENABLED", "0") == "1"  # off for now; the button is also removed from the login box
+GOOGLE_SIGNIN_ENABLED = os.environ.get("GOOGLE_SIGNIN_ENABLED", "1") != "0"  # on automatically once both Google keys are set; set to 0 to switch off
 
 
 def google_configured():
@@ -968,6 +968,7 @@ BRAND_SHORT = os.environ.get("BRAND_SHORT", "EAS")
 BRAND_SERVICE = os.environ.get("BRAND_SERVICE", "Aluminum Service Provider")
 BRAND_MOTTO = os.environ.get("BRAND_MOTTO", "Built to Trust. Built to Beautify.")
 VIDEOS_ENABLED = os.environ.get("VIDEOS_ENABLED", "1") == "1"
+app.jinja_env.globals.update(google_ready=lambda: google_configured())
 app.jinja_env.globals.update(VIDEOS_ENABLED=VIDEOS_ENABLED, BRAND_NAME=BRAND_NAME, BRAND_SHORT=BRAND_SHORT, BRAND_SERVICE=BRAND_SERVICE, BRAND_MOTTO=BRAND_MOTTO)
 
 _logo_cache = {}
@@ -3137,6 +3138,7 @@ window.startAndyTour = function() {
       <h3 class="modal-headline">Let's get you set up 👋</h3>
       {% for c, m in get_flashed_messages(with_categories=true) %}{% if c == 'signup_error' %}<div class="auth-err" role="alert">{{ m }}</div>{% endif %}{% endfor %}
       <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">A free account is all it takes to request a service, chat with EAS, and start browsing.</p>
+      {% if google_ready() %}<a class="g-btn" href="{{ url_for('login_google') }}"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</a><div class="g-or"><span>or</span></div>{% endif %}
       <form class="auth-form" method="POST" action="{{ url_for('signup_customer') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="name" placeholder="Full name" autocomplete="name" required>
         <input type="email" name="email" placeholder="Email address" autocomplete="email" required>
@@ -3153,6 +3155,7 @@ window.startAndyTour = function() {
       <h3 class="modal-headline">Welcome back 🙌</h3>
       {% for c, m in get_flashed_messages(with_categories=true) %}{% if c == 'login_error' %}<div class="auth-err" role="alert">{{ m }}</div>{% endif %}{% endfor %}
       <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">Good to see you again — log in to pick up where you left off.</p>
+      {% if google_ready() %}<a class="g-btn" href="{{ url_for('login_google') }}"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continue with Google</a><div class="g-or"><span>or</span></div>{% endif %}
       <form class="auth-form" method="POST" action="{{ url_for('login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="email" name="email" placeholder="Email address" value="{{ session.get('login_email', '') }}" autocomplete="username" required>
         <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
@@ -5133,338 +5136,89 @@ MORE_TEMPLATES_3 = {
 ''',
 
 "consult_guide.html": '''{% extends "base.html" %}
-{% block title %}Guided Consultation | EAS{% endblock %}
+{% block title %}Consultation | EAS{% endblock %}
 {% block content %}
-<div class="cg">
+<div class="cg cg-free">
   <div class="rq-chat" id="rq">
     <div class="rq-head">
-      <a class="cg-back" href="{{ url_for('services') }}#consultation" aria-label="Back to services">&larr;</a>
+      <a class="cg-back" href="{{ url_for('services') }}" aria-label="Back to services">&larr;</a>
       <div class="rq-avatar" aria-hidden="true">A</div>
-      <div><div class="rq-name">Engineered Aluminum Solutions</div><div class="rq-status"><span class="rq-dot"></span>Consultation · guidance only, not a quotation</div></div>
+      <div><div class="rq-name">Engineered Aluminum Solutions</div><div class="rq-status"><span class="rq-dot"></span>Ask us anything</div></div>
     </div>
-    <div class="cg-note"><b>Your safety comes first.</b> This guidance is general. Some projects need professional measurements or an on-site check.</div>
-    <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Guided consultation"></div>
-    <div class="rq-quick" id="rqQuick"></div>
-    <form class="rq-composer" id="rqComposer" autocomplete="off">
-      <button type="button" class="rq-attach" id="rqAttach" aria-label="Attach photos" disabled>📎</button>
-      <textarea id="rqInput" rows="1" maxlength="1000" placeholder="Choose an option above…" aria-label="Your answer" disabled></textarea>
-      <button type="submit" class="rq-send" id="rqSend" aria-label="Send answer" disabled>➤</button>
+    <div class="rq-body" id="rqBody" role="log" aria-live="polite" aria-label="Consultation">
+      <div class="rq-msg andy"><div class="rq-bub">Hi, welcome to Engineered Aluminum Solutions. Tell us what you need help with. Type your question, or send a photo of the place.</div></div>
+      <div class="rq-msg andy"><div class="rq-bub">It helps if you tell us:<br>&bull; what you want (window, door or partition)<br>&bull; the size, if you know it<br>&bull; where it will go</div></div>
+      <div class="rq-msg andy"><div class="rq-bub">Your message comes straight to us and we reply in this chat. Nothing here is a final price until we agree it with you.</div></div>
+    </div>
+    {% if user and user.role == 'customer' %}
+    <div class="cg-files" id="cgFiles" hidden></div>
+    <form class="rq-composer" id="cgForm" autocomplete="off">
+      <button type="button" class="rq-attach" id="cgAttach" aria-label="Attach photos">&#128206;</button>
+      <textarea id="cgInput" rows="1" maxlength="2000" placeholder="Type your message…" aria-label="Your message"></textarea>
+      <button type="submit" class="rq-send" id="cgSend" aria-label="Send">&#10148;</button>
     </form>
+    <input type="file" id="cgPick" accept="image/*,.pdf" multiple hidden>
+    {% else %}
+    <div class="cg-login">
+      <div>Please log in or create a free account to send us your message.</div>
+      <a class="btn btn-purple" href="{{ url_for('home') }}#login">Log in or sign up</a>
+    </div>
+    {% endif %}
   </div>
-  <input type="file" id="rqFiles" accept="image/*,.pdf" multiple hidden>
-  <noscript><p class="cons-hint">This guided consultation needs JavaScript. You can still use <a href="{{ url_for('request_service') }}">Request a Service</a>.</p></noscript>
 </div>
-
+{% if user and user.role == 'customer' %}
 <script>
 (function() {
-  var G = {{ guide|tojson }};
-  var LOGGED = {{ 'true' if user else 'false' }};
-  var CAN = {{ 'true' if (user and user.role == 'customer') else 'false' }};
-  var UNAME = {{ (user.name if user else '')|tojson }};
-  var UMAIL = {{ (user.email if user else '')|tojson }};
   var CSRF = {{ csrf_token()|tojson }};
-  var SUBMIT_URL = {{ url_for('consultation_request')|tojson }};
-  var KEY = 'andyConsultState';
-  var NL = String.fromCharCode(10);
-  var body = document.getElementById('rqBody'), quick = document.getElementById('rqQuick');
-  var input = document.getElementById('rqInput'), sendBtn = document.getElementById('rqSend'), attach = document.getElementById('rqAttach');
-  var composer = document.getElementById('rqComposer'), files = document.getElementById('rqFiles');
-  var st = { cat: null, qs: [], i: 0, ans: {}, danger: {}, sending: false, step: '' };
-  var lastItems = [];
-  var COST_RE = /(^|[^a-z])(price|prices|pricing|cost|costs|how much|quote|quotation|budget|cheap|expensive|naira|₦)/i;
-  var DANGER_RE = /(^|[^a-z])(falling|fall|fell|fallen|collaps|shatter|crack|broken glass|detach|spark|electric|exposed wire|injur|bleed|trapped)/i;
-
-  function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
-  function down() { body.scrollTop = body.scrollHeight; }
-  function bubble(who, html, cls) {
-    var d = document.createElement('div'); d.className = 'rq-msg ' + who + (cls ? ' ' + cls : '');
-    d.innerHTML = (who === 'andy' ? '<span class="rq-av" aria-hidden="true">A</span>' : '') + '<div class="rq-bub">' + html + '</div>';
-    body.appendChild(d); down(); return d;
-  }
-  function typing(cb) {
-    var d = document.createElement('div'); d.className = 'rq-msg andy';
-    d.innerHTML = '<span class="rq-av" aria-hidden="true">A</span><div class="rq-bub rq-typing"><i></i><i></i><i></i></div>';
-    body.appendChild(d); down();
-    setTimeout(function() { d.remove(); cb(); }, 350);
-  }
-  function addChip(parent, it) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'rq-chip' + (it.primary ? ' primary' : '') + (it.nav ? ' nav' : '');
-    b.textContent = it.label; b.onclick = function() { if (st.sending) return; setQuick([]); it.fn(); }; parent.appendChild(b);
-  }
-  function setQuick(items) {
-    if (items.length) lastItems = items;
-    quick.innerHTML = '';
-    var main = items.filter(function(i) { return !i.nav; }), nav = items.filter(function(i) { return i.nav; });
-    if (main.length) {
-      var longest = 0; main.forEach(function(i) { longest = Math.max(longest, i.label.length); });
-      var g = document.createElement('div'); g.className = 'cg-opts' + ((longest > 30 || main.length <= 2) ? ' one' : '');
-      main.forEach(function(i) { addChip(g, i); }); quick.appendChild(g);
-    }
-    if (nav.length) { var n = document.createElement('div'); n.className = 'cg-nav'; nav.forEach(function(i) { addChip(n, i); }); quick.appendChild(n); }
-    down();
-  }
-  function lock() { input.disabled = true; sendBtn.disabled = true; attach.disabled = true; input.placeholder = 'Choose an option above…'; }
-  function unlock(ph) { input.disabled = false; sendBtn.disabled = false; input.placeholder = ph || 'Type your answer…'; input.focus(); }
-  function say(html, cb, cls) { setQuick([]); lock(); typing(function() { bubble('andy', html, cls); if (cb) cb(); }); }
-  function sayAll(list, cb) {
-    if (!list.length) { if (cb) cb(); return; }
-    var first = list[0];
-    say(first.html, function() { sayAll(list.slice(1), cb); }, first.cls);
-  }
-  function again() { setQuick(lastItems); }
-
-  // ---- rules ----
-  function matches(rule, a) {
-    var w = rule.when || {};
-    for (var k in w) {
-      var list = w[k], v = a[k];
-      var ok = list.indexOf(v) > -1 || (list.indexOf('*') > -1 && v !== undefined && v !== '__none');
-      if (!ok) return false;
-    }
-    return true;
-  }
-  function collect(kind, firstOnly) {
-    var out = [], seen = {};
-    var sets = [G.rules.all || [], G.rules[st.cat] || []];
-    for (var s = 0; s < sets.length; s++) {
-      for (var r = 0; r < sets[s].length; r++) {
-        var rule = sets[s][r];
-        if (rule.kind !== kind || !matches(rule, st.ans)) continue;
-        if (seen[rule.text]) continue;
-        seen[rule.text] = 1; out.push(rule.text);
-        if (firstOnly) return out;
-      }
-    }
-    return out;
-  }
-  function recomputeDanger() { var any = false; for (var k in st.danger) { if (st.danger[k]) any = true; } if (any) st.ans.__danger = '1'; else delete st.ans.__danger; }
-
-  // ---- flow ----
-  function cat() { for (var i = 0; i < G.cats.length; i++) { if (G.cats[i].id === st.cat) return G.cats[i]; } return null; }
-  function showCats() {
-    st.step = 'cat';
-    say('What would you like help with?', function() {
-      var items = G.cats.map(function(c) { return { label: c.icon + ' ' + c.label, fn: function() { choose(c.id, c.icon + ' ' + c.label); } }; });
-      items.push({ label: 'What affects the cost?', fn: function() { bubble('user', 'What affects the cost?'); say(esc(G.cost), again); } });
-      setQuick(items);
-    });
-  }
-  function choose(id, label) {
-    st.cat = id; st.ans = {}; st.danger = {}; st.i = 0;
-    st.qs = (G.questions[id] || []).concat(G.questions.common);
-    bubble('user', esc(label));
-    say(esc(cat().intro), nextQ);
-  }
-  function skipQ(q) {
-    if (!q.ask_if) return false;
-    for (var k in q.ask_if) { if (q.ask_if[k].indexOf(st.ans[k]) === -1) return true; }
-    return false;
-  }
-  function nextQ() {
-    while (st.i < st.qs.length && skipQ(st.qs[st.i])) st.i++;
-    if (st.i >= st.qs.length) { finish(); return; }
-    ask(st.qs[st.i]);
-  }
-  function backItems() {
-    var items = [];
-    if (st.i > 0) items.push({ label: '↩ Back', nav: true, fn: goBack });
-    items.push({ label: 'Start over', nav: true, fn: restart });
-    return items;
-  }
-  function goBack() {
-    var j = st.i - 1;
-    while (j >= 0 && skipQ(st.qs[j])) j--;
-    if (j < 0) { restart(); return; }
-    delete st.ans[st.qs[j].id]; delete st.danger[st.qs[j].id]; recomputeDanger();
-    st.i = j; bubble('user', '↩ Back'); nextQ();
-  }
-  function restart() { bubble('user', 'Start over'); try { sessionStorage.removeItem(KEY); } catch (e) {} st.cat = null; st.ans = {}; st.danger = {}; showCats(); }
-  function ask(q) {
-    st.step = q.id;
-    if (q.kind === 'photos') { askPhotos(); return; }
-    var html = esc(q.text) + (q.hint ? '<br><small class="cg-hint">' + esc(q.hint) + '</small>' : '');
-    say(html, function() {
-      if (q.kind === 'choice') {
-        var items = q.options.map(function(o) { return { label: o.label, fn: function() { answerChoice(q, o); } }; });
-        setQuick(items.concat(backItems()));
-      } else {
-        unlock('Type your answer…');
-        var items2 = [];
-        if (q.optional) items2.push({ label: 'Skip', fn: function() { bubble('user', 'Skip'); lock(); st.ans[q.id] = '__none'; st.i++; nextQ(); } });
-        setQuick(items2.concat(backItems()));
-      }
-    });
-  }
-  function answerChoice(q, o) {
-    bubble('user', esc(o.label));
-    st.ans[q.id] = o.v;
-    if (o.danger) st.danger[q.id] = 1; else delete st.danger[q.id];
-    recomputeDanger();
-    st.i++;
-    if (o.danger) say(esc(G.danger), nextQ, 'cg-warn'); else nextQ();
-  }
-  function onSend(text) {
-    text = text.trim();
-    if (!text || st.step === '' || st.step === 'cat') return;
-    var q = st.qs[st.i];
-    if (!q || q.kind !== 'text') return;
-    bubble('user', esc(text).split(NL).join('<br>')); input.value = ''; grow();
-    if (!q.optional && text.length < 3) { say('Please add a little more detail so we can help.', function() { unlock(); setQuick(backItems()); }); return; }
-    st.ans[q.id] = text;
-    var notes = [];
-    if (DANGER_RE.test(text)) { st.danger[q.id] = 1; notes.push({ html: esc(G.danger), cls: 'cg-warn' }); } else { delete st.danger[q.id]; }
-    if (COST_RE.test(text)) notes.push({ html: esc(G.cost) });
-    recomputeDanger();
-    st.i++; lock();
-    sayAll(notes, nextQ);
-  }
-  function askPhotos() {
-    say('Do you have photos of the opening or area? They help a lot, but you can skip this.', function() {
-      lock(); attach.disabled = false;
-      setQuick([{ label: '📎 Add photos', primary: true, fn: function() { files.click(); } },
-                { label: 'Skip', fn: function() { bubble('user', 'Skip'); st.i++; nextQ(); } }].concat(backItems()));
-    });
-  }
-  files.addEventListener('change', function() {
-    if (files.files.length > 6) {
-      var dt = new DataTransfer(); [].slice.call(files.files, 0, 6).forEach(function(f) { dt.items.add(f); }); files.files = dt.files;
-      bubble('andy', 'Up to 6 files can be sent, so the first 6 were kept.');
-    }
-    var html = '', n = files.files.length;
-    [].forEach.call(files.files, function(f) {
-      html += (f.type.indexOf('image/') === 0) ? '<img class="rq-thumb" alt="" src="' + URL.createObjectURL(f) + '">' : '<span class="rq-file">📄 ' + esc(f.name.slice(0, 24)) + '</span>';
-    });
-    if (n) bubble('user', '📎 ' + n + ' file' + (n > 1 ? 's' : '') + '<div class="rq-thumbs">' + html + '</div>');
-    if (st.step === 'photos' && n) { st.i++; nextQ(); }
-  });
-  attach.addEventListener('click', function() { files.click(); });
-  composer.addEventListener('submit', function(e) { e.preventDefault(); if (!input.disabled) onSend(input.value); });
-  input.addEventListener('keydown', function(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!input.disabled) onSend(input.value); } });
-  function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; }
+  var URL_SEND = {{ url_for('consultation_request')|tojson }};
+  var body = document.getElementById('rqBody'), form = document.getElementById('cgForm');
+  var input = document.getElementById('cgInput'), send = document.getElementById('cgSend');
+  var pick = document.getElementById('cgPick'), list = document.getElementById('cgFiles');
+  var picked = [], busy = false;
+  function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; }
   input.addEventListener('input', grow);
-
-  // ---- summary ----
-  function valueOf(q) {
-    var a = st.ans[q.id];
-    if (a === undefined || a === '__none') return 'Not yet provided';
-    if (q.kind === 'choice') { for (var i = 0; i < q.options.length; i++) { if (q.options[i].v === a) return q.options[i].label; } }
-    return a;
-  }
-  function buildSummary() {
-    var c = cat(), req = [], det = [], loc = '', dims = '';
-    st.qs.forEach(function(q) {
-      if (q.kind === 'photos' || st.ans[q.id] === undefined) return;
-      var line = q.short + ': ' + valueOf(q);
-      if (q.group === 'req') req.push(line); else det.push(line);
-      if (q.loc && st.ans[q.id] !== '__none') loc = st.ans[q.id];
-      if (q.dims && st.ans[q.id] !== '__none') dims = st.ans[q.id];
+  document.getElementById('cgAttach').addEventListener('click', function() { pick.click(); });
+  function showFiles() {
+    list.innerHTML = ''; list.hidden = !picked.length;
+    picked.forEach(function(f, i) {
+      var c = document.createElement('span'); c.className = 'cg-file'; c.textContent = f.name;
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = String.fromCharCode(215); x.setAttribute('aria-label', 'Remove');
+      x.onclick = function() { picked.splice(i, 1); showFiles(); };
+      c.appendChild(x); list.appendChild(c);
     });
-    var opts = collect('option'), safe = collect('safety'), ver = collect('verify'), nxt = collect('next', true);
-    if (!opts.length) opts = ['There is not enough information yet to suggest a specific option.'];
-    var sections = [
-      ['Project type', [c.label + ' (' + c.topic + ')']],
-      ['Your requirements', req.length ? req : ['Not yet provided']],
-      ['Details you gave', det.length ? det : ['Not yet provided']],
-      ['Options to consider', opts],
-      ['Safety considerations', safe],
-      ['Still to be confirmed', ver],
-      ['Recommended next step', nxt]
-    ];
-    var html = '<div class="cg-sum">', text = [];
-    sections.forEach(function(s) {
-      html += '<h5>' + esc(s[0]) + '</h5><ul>' + s[1].map(function(x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
-      text.push(s[0].toUpperCase()); s[1].forEach(function(x) { text.push('- ' + x); }); text.push('');
-    });
-    html += '<p class="cg-fine">General guidance only. This is not a quotation, an inspection or a confirmed measurement.</p></div>';
-    text.push('General guidance only. Not a quotation, an inspection or a confirmed measurement.');
-    return { html: html, text: text.join(NL), topic: c.topic, jobCat: c.job_cat, loc: loc, dims: dims };
   }
-  function save() { try { sessionStorage.setItem(KEY, JSON.stringify({ cat: st.cat, ans: st.ans, danger: st.danger })); } catch (e) {} }
-  function finish() {
-    st.step = 'summary'; lock(); save();
-    say('Thank you. Based only on what you have told us, here is a summary with some things to consider.', showSummary);
+  pick.addEventListener('change', function() {
+    for (var i = 0; i < pick.files.length && picked.length < 6; i++) picked.push(pick.files[i]);
+    pick.value = ''; showFiles();
+  });
+  function bubble(text, who) {
+    var d = document.createElement('div'); d.className = 'rq-msg ' + who;
+    var b = document.createElement('div'); b.className = 'rq-bub'; b.textContent = text; d.appendChild(b);
+    body.appendChild(d); body.scrollTop = body.scrollHeight; return d;
   }
-  function showSummary() {
-    var sm = buildSummary();
-    say(sm.html, function() {
-      setQuick([
-        { label: 'Request Professional Assistance', primary: true, fn: requestHelp },
-        { label: 'What affects the cost?', fn: function() { bubble('user', 'What affects the cost?'); say(esc(G.cost), again); } },
-        { label: 'Change my answers', nav: true, fn: function() { var id = st.cat, l = cat().icon + ' ' + cat().label; bubble('user', 'Change my answers'); choose(id, l); } },
-        { label: 'Start over', nav: true, fn: restart }
-      ]);
-    }, 'wide');
-  }
-
-  // ---- request ----
-  function requestHelp() {
-    bubble('user', 'Request Professional Assistance'); save();
-    if (!CAN) {
-      if (!LOGGED) {
-        say('To send a request you need to log in or create a client account. Your answers are kept on this device, so you can come back to this summary afterwards.', function() {
-          setQuick([{ label: 'Log in or sign up', primary: true, fn: function() { document.getElementById('authModal').classList.add('open'); again(); } },
-                    { label: 'Back to summary', fn: showSummary }]);
-        });
-      } else {
-        say('Requests can only be sent from a client account. You are logged in with a different type of account.', function() { setQuick([{ label: 'Back to summary', fn: showSummary }]); });
-      }
-      return;
-    }
-    review();
-  }
-  function review() {
-    var sm = buildSummary(), n = files.files.length;
-    var html = 'Before anything is sent, this is exactly what will be shared with Engineered Aluminum Solutions:' +
-      '<div class="cg-share"><b>Your account:</b> ' + esc(UNAME) + ' (' + esc(UMAIL) + ')<br><b>Photos:</b> ' + (n ? n + ' attached' : 'none') + '</div>' +
-      sm.html +
-      '<div class="cg-prob"><b>Tell us your problem in your own words</b><textarea class="cg-problem" rows="4" maxlength="1500" placeholder="For example: my window will not close well, water comes in when it rains, I want a new door for my shop…">' + esc(st.problem || '') + '</textarea></div>' +
-      '<p class="cg-consent-note">When you tap <b>Send request</b>, this summary and your account name and email go to Engineered Aluminum Solutions so they can follow up. Nothing is confirmed until Engineered Aluminum Solutions confirms it.</p>';
-    say(html, function() { setQuick([{ label: 'Send request', primary: true, fn: sendNow }, { label: 'Back to summary', fn: showSummary }]); }, 'wide');
-  }
-  function sendNow() {
-    var pbs = body.querySelectorAll('.cg-problem'), pb = pbs[pbs.length - 1];
-    st.problem = pb ? pb.value.trim() : (st.problem || '');
-    var sm = buildSummary(), fd = new FormData();
-    if (st.problem) sm.text = 'CLIENT IN THEIR OWN WORDS' + NL + st.problem + NL + NL + sm.text;
-    fd.append('csrf_token', CSRF); fd.append('category', sm.jobCat); fd.append('topic', sm.topic); fd.append('summary', sm.text);
-    fd.append('location', sm.loc); fd.append('dimensions', sm.dims); fd.append('consent', '1');
-    [].forEach.call(files.files, function(f) { fd.append('attachments', f); });
-    st.sending = true; setQuick([]); lock();
-    var wait = bubble('andy', 'Sending your request…');
-    function fail(msg) {
-      st.sending = false; wait.remove();
-      bubble('andy', esc(msg), 'cg-warn'); down();
-      setQuick([{ label: 'Try again', primary: true, fn: sendNow }, { label: 'Back to summary', fn: showSummary }]);
-    }
-    fetch(SUBMIT_URL, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd, credentials: 'same-origin' })
-      .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }, function() { return { ok: false, d: null }; }); })
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    if (busy) return;
+    var text = input.value.trim();
+    if (text.length < 3 && !picked.length) { input.focus(); return; }
+    if (!text) text = 'Photos attached.';
+    busy = true; send.disabled = true;
+    bubble(text, 'user' );
+    var wait = bubble('Sending…', 'andy');
+    var fd = new FormData();
+    fd.append('csrf_token', CSRF); fd.append('message', text);
+    picked.forEach(function(f) { fd.append('attachments', f); });
+    fetch(URL_SEND, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' })
+      .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, j: j }; }); })
       .then(function(res) {
-        if (res.ok && res.d && res.d.ok) {
-          st.sending = false; wait.remove();
-          try { sessionStorage.removeItem(KEY); } catch (e) {}
-          bubble('andy', esc(res.d.message)); down();
-          setQuick([{ label: 'Open the conversation', primary: true, fn: function() { location.href = res.d.url; } }]);
-        } else if (res.d && res.d.message) { fail(res.d.message + (/nothing/i.test(res.d.message) ? '' : ' Nothing was sent.')); }
-        else { fail('Your session may have expired. Please refresh the page and try again. Nothing was sent.'); }
+        if (res.ok && res.j.ok) { wait.querySelector('.rq-bub').textContent = 'Received. Opening your chat with us…'; window.location = res.j.url; }
+        else { wait.querySelector('.rq-bub').textContent = (res.j && res.j.message) || 'Could not send. Please try again.'; busy = false; send.disabled = false; }
       })
-      .catch(function() { fail('We could not reach the server. Nothing was sent. Please check your connection and try again.'); });
-  }
-
-  // ---- start ----
-  var saved = null;
-  try { saved = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
-  if (saved && saved.cat && G.questions[saved.cat]) {
-    st.cat = saved.cat; st.ans = saved.ans || {}; st.danger = saved.danger || {};
-    st.qs = (G.questions[st.cat] || []).concat(G.questions.common); st.step = 'summary';
-    say('Welcome back. Your answers were kept. Here is your summary.', showSummary);
-  } else {
-    sayAll([
-      { html: 'Welcome to the Engineered Aluminum Solutions guided consultation. We will ask a few short questions, then give you practical guidance and what still needs checking. Nothing here is a quotation, an inspection or a confirmed measurement.' },
-      { html: '<b>Your safety comes first.</b> Our guidance helps you understand your options and make informed decisions. Some projects require professional measurements, an on-site assessment, or specialist installation. Do not attempt work that could put you or others at risk.', cls: 'cg-safe' }
-    ], showCats);
-  }
+      .catch(function() { wait.querySelector('.rq-bub').textContent = 'No connection. Your message was not sent. Please try again.'; busy = false; send.disabled = false; });
+  });
 })();
 </script>
+{% endif %}
 {% endblock %}
 ''',
 
@@ -6931,6 +6685,10 @@ main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
 .modal-box { background: #fff; border-radius: 16px; padding: 26px; width: 320px; position: relative; max-height: 90vh; overflow-y: auto; }
 .close-btn { position: absolute; top: 10px; right: 16px; cursor: pointer; font-size: 20px; color: #999; }
 .auth-form { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.g-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; min-height: 46px; padding: 0 16px; border-radius: 12px; background: #fff; color: #1f1f1f; border: 1px solid #dadce0; font-weight: 600; font-size: 15px; text-decoration: none; }
+.g-btn:hover { background: #f7f8f8; }
+.g-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 -2px; color: var(--text-muted); font-size: 12px; }
+.g-or::before, .g-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .auth-form input, .auth-form select, .auth-form textarea { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; }
 .btn-google {
   background: #fff; color: #3c4043; border: 1px solid #dadce0;
@@ -7107,7 +6865,7 @@ body.push-gate-open { overflow: hidden; }
 /* ===== Chat page: deep black, EAS logo, deep-green client messages, black received messages with a white outline ===== */
 .conv { --bg: #000000; --card-bg: #0A0A0A; --border: rgba(255,255,255,.16); --navy: #FFFFFF; --text-muted: #A3A3AA; background: #000; color: #fff; color-scheme: dark; border-color: rgba(255,255,255,.14); }
 .conv .chat-box { background: #000; }
-.conv .chat-messages { background-color: #000; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzODAgMTAwIj48ZyBvcGFjaXR5PSIuMiI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDYgMTApIHNjYWxlKDIuNykiPjxwYXRoIGQ9Ik0xMSAwIEwyMiAxOSBMMCAxOSBaIiBmaWxsPSIjMjJDNTVFIi8+PHJlY3QgeD0iLTYiIHk9IjciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iIzdGRERBNiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIiLz48L2c+PHRleHQgeD0iMTIyIiB5PSI2NiIgZm9udC1mYW1pbHk9IlBvcHBpbnMsIEludGVyLCBIZWx2ZXRpY2EsIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmb250LXNpemU9IjYyIiBmaWxsPSIjRkZGRkZGIj5BTkRZPHRzcGFuIGZpbGw9IiMyMkM1NUUiPi48L3RzcGFuPjwvdGV4dD48L2c+PC9zdmc+"); background-repeat: no-repeat; background-position: center 42%; background-size: min(78%, 320px) auto; background-attachment: scroll; }
+.conv .chat-messages { background-color: #000; background-image: none; background-repeat: no-repeat; background-position: center 42%; background-size: min(78%, 320px) auto; background-attachment: scroll; }
 .conv .chat-messages .msg { background: #3A3A3F; color: #fff; border: 0; box-shadow: none; }
 .conv .chat-messages .msg.role-customer { background: #16A34A; color: #fff; }
 .conv .chat-messages .msg.role-owner, .conv .chat-messages .msg.role-artisan { background: #3A3A3F; color: #fff; }
@@ -7854,6 +7612,13 @@ body.dark-mode .svcp-art { background: rgba(7,12,26,.55); }
 .cg .rq-composer:has(textarea:disabled) { display: none; }
 .cg .rq-quick { max-height: 32vh; }
 /* Full-screen, WhatsApp-style consultation chat */
+.cg-files { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px 0; background: var(--bg); }
+.cg-files[hidden] { display: none; }
+.cg-file { display: inline-flex; align-items: center; gap: 6px; max-width: 70%; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--card-bg); border: 1px solid var(--border); color: var(--navy); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-file button { border: 0; background: transparent; color: var(--text-muted); font-size: 18px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.cg-login { padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: #0F1A30; text-align: center; color: var(--text-muted); font-size: 14.5px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.cg-free .rq-composer:has(textarea:disabled) { display: flex; }
+.cg-login .btn { background: #22C55E; color: #04140A; border: 0; font-weight: 700; padding: 12px 26px; border-radius: 999px; }
 .cg-back { margin: 0; min-height: 0; line-height: 1; font-size: 26px; padding: 4px 6px 4px 0; color: var(--navy); }
 @media (max-width: 900px) {
   .cg { position: fixed; inset: 0; z-index: 9000; max-width: none; margin: 0; background: #0A1426; }
@@ -8726,7 +8491,9 @@ def login_google():
         flash("Google sign-in isn't set up yet.", "error")
         return redirect(url_for("home"))
     redirect_uri = url_for("google_callback", _external=True)
-    params = {
+    state = pysecrets.token_urlsafe(24)
+    session["google_state"] = state
+    params = {"state": state,
         "client_id": GOOGLE_CLIENT_ID, "redirect_uri": redirect_uri, "response_type": "code",
         "scope": "openid email profile", "access_type": "online", "prompt": "select_account",
     }
@@ -8738,6 +8505,10 @@ def google_callback():
     if not google_configured():
         return redirect(url_for("home"))
     code = request.args.get("code")
+    expected = session.pop("google_state", None)
+    if code and (not expected or request.args.get("state") != expected):
+        flash("Google sign-in could not be checked. Please try again.", "error")
+        return redirect(url_for("home"))
     if not code:
         flash("Google sign-in was cancelled.", "error")
         return redirect(url_for("home"))
@@ -8753,7 +8524,7 @@ def google_callback():
         info_resp = requests.get("https://www.googleapis.com/oauth2/v3/userinfo",
                                   headers={"Authorization": f"Bearer {access_token}"}, timeout=15)
         info = info_resp.json()
-        email = info.get("email", "").strip().lower()
+        email = info.get("email", "").strip().lower() if info.get("email_verified") in (True, "true") else ""
         name = info.get("name", "").strip() or (email.split("@")[0] if email else "")
     except Exception:
         flash("Google sign-in failed. Please try again.", "error")
@@ -8767,8 +8538,11 @@ def google_callback():
     user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
     if user:
         conn.close()
+        if user["role"] != "customer":
+            flash("Staff accounts log in with email and password, not Google.", "error")
+            return redirect(url_for("home"))
         session["user_id"] = user["id"]
-        session.permanent = (user["role"] == "customer")
+        session.permanent = True
         flash(f"Welcome back, {user['name']}!", "success")
         return redirect(url_for("home"))
 
@@ -8987,6 +8761,47 @@ def consultation_request():
     user = require_login()
     if not user or not is_customer(user):
         return _consult_reply(wj, False, "Please log in with a client account to send this request.", 401)
+
+    free_text = " ".join(request.form.get("message", "").split()) if request.form.get("message") is not None else None
+    if free_text is not None:
+        # Simple consultation: the client just writes what they need; it becomes a normal job thread with the owner.
+        free_raw = request.form.get("message", "").strip()[:2000]
+        if len(free_raw) < 3:
+            return _consult_reply(wj, False, "Please type your question first.")
+        title = ("Consultation: " + free_text)[:70]
+        description = "Consultation request\n\nClient's message:\n" + free_raw
+        conn = None
+        try:
+            conn = get_db()
+            dup = conn.execute("SELECT id FROM jobs WHERE customer_id=? AND description=? AND status != 'cancelled' ORDER BY id DESC LIMIT 1",
+                               (user["id"], description)).fetchone()
+            if dup:
+                conn.close()
+                return _consult_reply(wj, True, "Already sent.", url=url_for("job_thread", job_id=dup["id"]))
+            cur = conn.execute("INSERT INTO jobs (customer_id, title, description, category, track, status) VALUES (?, ?, ?, 'Other', 'standard', 'submitted')",
+                               (user["id"], title, description))
+            job_id = cur.lastrowid
+            files = [f for f in request.files.getlist("attachments") if f and f.filename]
+            for f in files[:6]:
+                stored, kind = _save_attachment(f, ATTACHMENTS_UPLOAD_DIR)
+                if stored:
+                    conn.execute("INSERT INTO job_attachments (job_id, filename, kind) VALUES (?, ?, ?)", (job_id, stored, kind))
+            conn.execute("INSERT INTO messages (job_id, sender_id, sender_role, text, read_by_owner, read_by_customer, read_by_artisan) VALUES (?, ?, 'customer', ?, 0, 1, 0)",
+                         (job_id, user["id"], free_raw))
+            _post_system_message(conn, job_id, "Thanks. We have your message and will reply here. You can add more details or photos below.")
+            conn.commit()
+            conn.close()
+        except Exception as exc:
+            print("[ANDY] Consultation request failed:", exc)
+            try:
+                if conn:
+                    conn.close()
+            except Exception:
+                pass
+            return _consult_reply(wj, False, "Sorry, we could not send your message just now. Please try again.", 500)
+        _notify_owner_new_request(user, {"id": job_id, "title": title, "category": "Other",
+                                         "customer_id": user["id"], "artisan_id": None}, free_raw, "consultation request")
+        return _consult_reply(wj, True, "Sent.", url=url_for("job_thread", job_id=job_id))
 
     labels = dict(REQUEST_CHIPS)
     category = request.form.get("category", "")
