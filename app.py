@@ -2501,6 +2501,7 @@ TEMPLATES = {
         <div class="footer-col">
           <h4>Contact</h4>
           {% if contact.phone %}<a href="tel:{{ contact.phone }}">📞 {{ contact.phone }}</a>{% endif %}
+          {% if contact.phone2 %}<a href="tel:{{ contact.phone2 }}">📞 {{ contact.phone2 }}</a>{% endif %}
           {% if contact.whatsapp %}<a href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">💬 WhatsApp</a>{% endif %}
           {% if contact.email %}<a href="mailto:{{ contact.email }}">✉️ {{ contact.email }}</a>{% endif %}
           {% if contact.address %}<span>📍 {{ contact.address }}</span>{% endif %}
@@ -3471,6 +3472,14 @@ MORE_TEMPLATES_1 = {
     <div class="about-points">
       <div class="about-point reveal" style="--d:0ms"><span class="ap-ico">🎯</span><div><h3>What we do</h3><p>We make aluminum windows, doors and partitions, and we deliver them.</p></div></div>
       <div class="about-point reveal" style="--d:80ms"><span class="ap-ico">🧩</span><div><h3>How ordering works</h3><p>Pick a product, send your size, agree the price with us in chat, then we make it and deliver it.</p></div></div>
+    </div>
+    <div class="about-contact reveal">
+      <h3>Contact us</h3>
+      {% if contact.phone %}<a href="tel:{{ contact.phone }}">&#128222; {{ contact.phone }}</a>{% endif %}
+      {% if contact.phone2 %}<a href="tel:{{ contact.phone2 }}">&#128222; {{ contact.phone2 }}</a>{% endif %}
+      {% if contact.whatsapp %}<a href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">&#128172; Chat on WhatsApp</a>{% endif %}
+      {% if contact.email %}<a href="mailto:{{ contact.email }}">&#9993; {{ contact.email }}</a>{% endif %}
+      {% if contact.address %}<span>&#128205; {{ contact.address }}</span>{% endif %}
     </div>
     <a class="btn btn-outline about-link" href="{{ url_for('works') }}">See our work →</a>
   </div>
@@ -7736,6 +7745,10 @@ html.no-splash #splash { display: none; }
 .cp-desc textarea { width: 100%; box-sizing: border-box; font-size: 15px; min-height: 76px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: inherit; font-family: inherit; }
 .cp-desc .btn { align-self: flex-start; padding: 8px 16px; font-size: 14px; }
 .owner-card { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
+.about-contact { display: flex; flex-direction: column; gap: 8px; margin: 18px 0 16px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card-bg); }
+.about-contact h3 { margin: 0 0 4px; font-size: 16px; color: var(--navy); }
+.about-contact a, .about-contact span { color: var(--navy); font-size: 15px; font-weight: 600; text-decoration: none; word-break: break-all; padding: 6px 0; }
+.about-contact a:hover { color: #16a34a; }
 .owner-card img { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: 2px solid #22C55E; flex: none; }
 .owner-card b { display: block; font-size: 17px; font-weight: 600; color: var(--text-primary, inherit); }
 .owner-card span { display: block; font-size: 13.5px; color: var(--text-muted); margin-top: 2px; }
@@ -7993,8 +8006,9 @@ def inject_unread_count():
     out = {"admin_unread_count": 0, "customer_unread_count": 0, "pending_work_count": 0,
            "default_mode": "dark" if os.environ.get("DEFAULT_MODE", "light").lower() == "dark" else "light",
            "current_year": datetime.now().year, "db_supabase": supabase_db_configured(),
-           "contact": {"phone": os.environ.get("CONTACT_PHONE", ""), "whatsapp": "".join(c for c in os.environ.get("CONTACT_WHATSAPP", "") if c.isdigit()),
-                       "email": os.environ.get("CONTACT_EMAIL", ""), "address": os.environ.get("CONTACT_ADDRESS", "")}}
+           "contact": {"phone": os.environ.get("CONTACT_PHONE", "+2347036264963"), "phone2": os.environ.get("CONTACT_PHONE2", "+2347081008616"),
+                       "whatsapp": "".join(c for c in os.environ.get("CONTACT_WHATSAPP", "2347036264963") if c.isdigit()),
+                       "email": os.environ.get("CONTACT_EMAIL", "oladimejipamilerin714@gmail.com"), "address": os.environ.get("CONTACT_ADDRESS", "")}}
     if not user:
         return out
     conn = get_db()
